@@ -58,7 +58,7 @@ export default {
     { id: 'ponda', road: 'pon', f: .5, side: -1, name: 'Kundaim Cold Store', lang: 'mr', half: 48, depth: 72, kind: 'factory' },
     { id: 'zuari', road: 'por', f: .66, side: -1, name: 'Zuari Port Yard', lang: 'mr', half: 54, depth: 80, kind: 'containers' },
   ],
-  fuels: [{ road: 'nh', f: 2980, side: -1, name: 'Sahyadri Dhaba', pumps: 'Sahyadri Fuels', half: 58, depth: 52 }, { road: 'co3', f: 820, side: 1, name: 'Zuari Dhaba', pumps: 'Coast Fuels', half: 58, depth: 52 }],
+  fuels: [{ road: 'nh', f: 2980, side: -1, name: 'Sahyadri Dhaba', pumps: 'Sahyadri Fuels', half: 58, depth: 52 }, { road: 'co3', f: 820, side: 1, name: 'Zuari Dhaba', lang: 'mr', pumps: 'Coast Fuels', half: 58, depth: 52 }],
   places: [{ kind: 'mill', road: 'mill4', s: 300, lat: -96 }, { kind: 'temple', road: 'sh', s: 1690, lat: 30 }, { kind: 'church', road: 'co2', s: 770, lat: -34 }, { kind: 'cranes', road: 'por', s: 440, lat: -325 }],
   toll: { road: 'nh', s: 1820, name: 'Hattargi Toll Plaza' },
 };

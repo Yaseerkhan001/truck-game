@@ -1,4 +1,5 @@
 // Houses, shops, church and temple, yards and fuel stops of a region, gathered per stretch so that far ones are left out.
+import { Village } from '../village.js';
 import * as THREE from 'three';
 import { rng, canvasTex } from '../util.js';
 import { Batch, box, cyl } from '../geom.js';
@@ -14,11 +15,16 @@ export class RegionBuildings extends Buildings {
     this.root = root; this.stuff(); this.city = NAMES.map((s, i) => this.shopSign(s, i)); this.coast = COAST.map((s, i) => this.shopSign(s, i + 2)); this.tile = std(0xa4482c, .9, 0, { map: canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { c.fillStyle = 'rgba(60,15,5,.45)'; c.fillRect(0, y, w, 3); for (let x = 0; x < w; x += 10) { c.fillStyle = `rgba(40,10,0,${.1 + (x * 7 + y) % 5 * .05})`; c.fillRect(x, y, 2, 16); } } }) }); this.lime = std(0xf0ece0, .85);
     for (const r of this.w.net.roads) for (const [a, b] of r.urbanS ?? []) this.rows(r, a, b);
     for (const s of this.sites) if (s.kind || s.fuel) { const g = new THREE.Group(); root.add(g); s.kind ? this.yard(g, s) : this.dhaba(g, s); this.w.culled.push({ o: g, x: s.x, z: s.z, far: 1700 }); }
-    for (const t of this.map.places ?? []) this.place(t); const sea = new THREE.Group(); root.add(sea); this.water(sea);
+    for (const t of this.map.places ?? []) this.place(t); this.settle(); const sea = new THREE.Group(); root.add(sea); this.water(sea);
   }
   // Two rows of houses along each side, skipping junctions, yards and other roads
   rows(r, a, b) {
     const P = r.path, net = this.w.net, k = rng(Math.round(r.len * 7 + a)), low = P.at((a + b) / 2).y < 100, off = r.hw + (r.pf.kerb ? 2.6 : 7); this.signs = low ? this.coast : this.city; const span = 130; for (let q = a; q < b; q += span) { const c = P.at(q + span / 2); this.group2(c.x, c.z, 1250, batch => { for (const sd of [-1, 1]) for (let row = 0; row < 2; row++) { let s = q + 2; while (s < Math.min(b, q + span) - 8) { const w = 7.4 + k() * 6, d = 8.5 + k() * 3, mid = s + w / 2; s += w + (k() < .2 ? 5 : .7); if (row && k() < .4) continue; const p = P.at(mid, sd * (off + d / 2 + row * 15)), R = Math.hypot(w, d) / 2; if (this.busy(p.x, p.z, R, r)) continue; const y = row ? this.terrain.height(p.x, p.z) : P.at(mid).y - .2, yaw = Math.atan2(p.tx, p.tz) + (sd < 0 ? -Math.PI / 2 : Math.PI / 2) * 1; if (low && k() < .62) this.cottage(batch, p.x, y, p.z, yaw, w, d, k); else this.house(batch, p.x, y, p.z, yaw, w, d, low ? 1 + (k() * 1.8 | 0) : 1 + (k() * (r.pf.kerb ? 4.2 : 2.6) | 0), k() * 7 | 0, k); } } }); } void net;
+  }
+  // Stalls, shops, bus stops and houses along the open country roads
+  settle() {
+    const W = this.w, net = W.net, C = new Map(), T = this.terrain, key = (x, z) => Math.floor(x / 160) * 1000 + Math.floor(z / 160); const V = W.village = new Village({ night: this.night, lamps: W.roads.lamps, height: (x, z) => T.height(x, z), batch: (x, z) => { const k = key(x, z); let e = C.get(k); if (!e) C.set(k, e = { b: new Batch(), x, z }); return e.b; }, solid: (...a) => this.solid(...a), over: (...a) => this.over(...a), taken: (x, z) => { const n = net.near(x, z, 12); return n && n.edge < 1.6 || W.nodes.some(m => Math.hypot(x - m.x, z - m.z) < m.trim + 14) || this.sites.some(s => s.dist(x, z) < 7) || this.boxes.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.5) || W.roads.solids.some(q => Math.hypot(q[0] - x, q[1] - z) < 1.7); } });
+    net.roads.forEach((r, i) => { if (r.kind !== 'two') return; const h = {}, free = s => !(r.urbanS ?? []).some(([a, b]) => s > a - 25 && s < b + 25) && !r.decks.some(d => Math.abs(d.at - s) < (d.half ?? 60) + 40) && !this.sites.some(q => q.road === r && Math.abs(q.s - s) < q.half + 14) && Math.abs(r.path.at(s, 0, h).k) < .01; V.line(r.path, r.len, r.hw, free, 500 + i * 7, r.path.at(r.len / 2).y < 60 ? 'mr' : 'kn', { start: 130, ends: 110 }); }); for (const e of C.values()) { const g = e.b.build(); this.root.add(g); W.culled.push({ o: g, x: e.x, z: e.z, far: 760 }); }
   }
   busy(x, z, R, own) { const n = this.w.net.near(x, z, R + 6); if (n && (n.road !== own ? n.edge < R + 1.5 : n.edge < R * .55)) return true; for (const m of this.w.nodes) if (Math.hypot(x - m.x, z - m.z) < m.trim + R * .6) return true; return this.sites.some(s => s.dist(x, z) < R + 1.5) || this.boxes.some(b => Math.hypot(b.x - x, b.z - z) < (b.r + R) * .62); }
   cottage(b, x, y, z, yaw, w, d, r) { // laterite walls, red tiled roof and a porch

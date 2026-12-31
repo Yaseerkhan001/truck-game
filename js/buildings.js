@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { canvasTex, rng, U, patchMaterial } from './util.js';
 import { Batch, box, cyl, boxM, rbox } from './geom.js';
 import { signTex, std } from './road.js';
-import { Depot } from './depot.js';
+import { Depot, FuelStop } from './depot.js';
 
 // Paint on the ground after years of tyres
 function worn(c, w, h, seed) { const r = rng(seed); for (let i = 0; i < 1500; i++) { c.fillStyle = `rgba(${96 + r() * 26 | 0},${90 + r() * 24 | 0},${80 + r() * 20 | 0},${.15 + r() * .5})`; c.fillRect(r() * w, r() * h, 1 + r() * r() * 22, 1 + r() * 4); } for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(22,20,18,${r() * .22})`; c.fillRect(r() * w, r() * h, 20 + r() * 120, 2 + r() * 8); } }
@@ -78,19 +78,7 @@ export class Buildings {
     const lane = this.laneMat ??= signTex(128, 512, (c, w, h) => { c.fillStyle = '#7d766a'; c.fillRect(0, 0, w, h); c.fillStyle = '#e9e4d4'; c.fillRect(4, 0, 6, h); c.fillRect(w - 10, 0, 6, h); for (let y = 30; y < h; y += 60) c.fillRect(w / 2 - 2, y, 4, 26); worn(c, w, h, 6); }); lane.polygonOffset = true; lane.polygonOffsetFactor = -1; lane.polygonOffsetUnits = -2; s.docks = [-1, -2].map((i, k) => { const a = i * L * .19, e = f - 1.07; for (const q of [-1.1, 1.1]) put(box(.14, .5, .3), this.rubber ??= std(0x141414, .9), a + q, .95, f - 1.0); for (const q of [-2.1, 2.1]) put(box(.16, .55, .16), this.warnY ??= std(0xe2b01a, .6), a + q, 1.4, f - .4); const [lx, lz] = s.world(a, f - 9.2); b.add(new THREE.PlaneGeometry(3.5, 16).rotateX(-Math.PI / 2), lane, lx, s.y + .032, lz, 0, Math.atan2(s.nx, s.nz)); const [nx, nz] = s.world(a, f - .08); b.add(new THREE.PlaneGeometry(1.1, 1.1), signTex(128, 128, (c, w) => { c.fillStyle = '#f0c52a'; c.fillRect(0, 0, w, w); c.fillStyle = '#1a1a1a'; c.font = 'bold 110px sans-serif'; c.textAlign = 'center'; c.fillText(k + 1, w / 2, 102); }), nx, s.y + 5.2, nz, 0, a0 + (s.side < 0 ? -Math.PI / 2 : Math.PI / 2)); return { a, b: e, y: s.y, yaw: Math.atan2(-s.nx, -s.nz) }; }); s.dock = s.docks[0];
     b.build(group);
   }
-  dhaba(group, s) {
-    const b = new Batch(), a0 = s.yaw, D = s.hd, put = (g, m, a, y, d, ry = 0) => { const [x, z] = s.world(a, d); return b.add(g, m, x, s.y + y, z, 0, a0 + ry); }, block = (a, d, ha, hd, h, name) => { const [x, z] = s.world(a, d); this.solid(x, z, a0, hd, ha, s.y + h, name); }, face = s.side < 0 ? -Math.PI / 2 : Math.PI / 2;
-    // Fuel canopy on the near half (towards arriving traffic)
-    const A = -26, can = std(0xf2efe6, .5), blue = std(0x1d5fa8, .5); put(box(13, .9, 20), can, A, 6, -6); put(box(13.1, .3, 20.1), blue, A, 6.1, -6); for (const [x, y] of [[-8, -10], [8, -10], [-8, -2], [8, -2]]) { put(box(.4, 6, .4), can, A + x, 3, y); block(A + x, y, .3, .3, 6, 'pillar'); } { const [x, z] = s.world(A, -6); this.over(x, z, a0, 6.6, 10.1, s.y + 5.45, s.y + 6.5, 'canopy'); } for (let i = -1; i <= 1; i += 2) for (const y of [-10, -2]) { put(rbox(.7, 1.7, 1, .08), i > 0 ? this.red : blue, A + i * 4, 1, y); put(box(1.3, .2, 2.4), this.conc, A + i * 4, .1, y); block(A + i * 4, y, 1.1, .6, 1.9, 'pump'); } for (const x of [-5, 5]) put(box(8, .06, .5), this.warm, A + x, 5.52, -6);
-    const [lx, lz] = s.world(A, -6); this.road.lamps.push([lx, s.y + 5.4, lz, 1]); s.pump = { x: lx, z: lz };
-    { const [x, z] = s.world(A, -12.6); b.add(new THREE.PlaneGeometry(9, .8), this.shopSign(s.pumps ?? 'Ghat Fuels', 1), x, s.y + 6, z, 0, a0 + face); }
-    // Dhaba: open front, tin roof, tables and charpais, string lights
-    const X = 24; put(box(8, 3.4, 26), this.fac[6], X, 1.7, D - 5); block(X, D - 5, 13, 4, 3.6); { const [x, z] = s.world(X, D - 8.4); this.over(x, z, a0, 7.6, 14, s.y + 3.8, s.y + 4.1, 'tin roof'); } put(box(15, .12, 28), this.tin, X, 3.9, D - 8.4); for (let i = 0; i < 6; i++) { put(cyl(.09, 3.9, 8), this.wood, X - 13 + i * 5.2, 1.95, D - 15.4); } { const [x, z] = s.world(X, D - 15.9); b.add(new THREE.PlaneGeometry(15, 2.1), this.shopSign(s.name ?? 'Ghat View Dhaba', 0), x, s.y + 5, z, 0, a0 + face); }
-    for (let i = 0; i < 8; i++) { const a = X - 11 + (i % 4) * 7, d = D - 12.6 - (i > 3 ? 7 : 0); put(box(1, .08, 1.9), this.wood, a, .5, d); for (const [p, q] of [[-.85, -.42], [.85, -.42], [.85, .42], [-.85, .42]]) put(cyl(.045, .5, 6), this.wood, a + p, .25, d + q); if (i < 4) { put(box(.9, .06, .9), this.shut, a + 2.4, .75, d); put(cyl(.05, .75, 6), this.steel, a + 2.4, .37, d); } }
-    for (let q = 0; q < 3; q++) for (let i = 0; i <= 22; i++) { const u = i / 22; put(new THREE.IcosahedronGeometry(.07, 0), this.warm, X - 13 + u * 26, 4.6 - 4 * .7 * u * (1 - u), D - 16 - q * 4); } for (const o of [-13, 13]) put(cyl(.06, 4.8, 6), this.wood, X + o, 2.4, D - 24);
-    const [gx, gz] = s.world(X, D - 14); this.road.lamps.push([gx, s.y + 3.7, gz, 1]);
-    put(rbox(1.4, 1.1, 1.4, .1), this.brick, X + 10, .55, D - 11); b.build(group);
-  }
+  dhaba(group, s) { new FuelStop(this, group, s); }
   hoardings(group) {
     const P = this.path, ads = [['Thunder Tyres', 'Grip for every ghat', '#c2371d', '#ffe9b0'], ['Nimbu Tonic', 'Ice cold. Every halt.', '#0f7d74', '#fff3cf'], ['Sona Cement', 'Built to stay', '#e0a21b', '#4a1410'], ['Raja Masala', 'Taste of the road', '#7b1f3f', '#ffd76a']], b = new Batch();
     [0.93, 5.35, 6.05, 7.4, 8.1, 9.45, 11.3, 12.6].forEach((k, i) => { const s = P.keyToS(k), d = i % 2 ? -1 : 1, p = P.at(s, -d * 13), [t, u, bg, fg] = ads[i % 4], m = signTex(768, 384, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.13)'; for (let q = 0; q < 16; q++) { c.beginPath(); c.moveTo(w * .8, h * .5); c.arc(w * .8, h * .5, 600, q * .3927, q * .3927 + .196); c.fill(); } c.fillStyle = fg; c.font = 'bold 118px "Barlow Condensed",sans-serif'; c.fillText(t, 40, 190); c.font = '600 54px "Barlow Condensed",sans-serif'; c.fillText(u, 44, 270); }), a = Math.atan2(p.tx, p.tz) + (d > 0 ? Math.PI : 0) + d * .0, y = this.terrain.height(p.x, p.z);
