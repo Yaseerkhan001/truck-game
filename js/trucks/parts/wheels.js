@@ -8,7 +8,8 @@ import { plate, bolt, xf, tube, rb, crease } from './shape.js';
 const TAU = Math.PI * 2;
 export const TYRE = { r: .507, w: .318, loaded: .493 };
 
-function sideTex(text, sub) { // sidewall lettering and ribs as a height map, wrapped round the tyre
+const texs = {}; export function sideTex(text, sub) { return texs[text] ??= sidewall(text, sub); }
+function sidewall(text, sub) { // sidewall lettering and ribs as a height map, wrapped round the tyre
   return canvasTex(4096, 256, (c, w, h) => { c.fillStyle = '#555'; c.fillRect(0, 0, w, h); const L = (y, t, col) => { c.fillStyle = col; c.fillRect(0, y, w, t); }; L(16, 5, '#888'); L(28, 3, '#777'); L(206, 4, '#888'); L(220, 7, '#999'); for (let i = 0; i < 512; i++) { c.fillStyle = i % 2 ? '#707070' : '#4a4a4a'; c.fillRect(i * 8, 226, 5, 22); }
     c.fillStyle = '#dcdcdc'; c.textBaseline = 'middle'; for (let k = 0; k < 2; k++) { const o = k * w / 2; c.font = '700 104px "Barlow Condensed",Arial'; c.textAlign = 'left'; c.fillText(text, o + 60, 96, 700); c.font = '600 58px "Barlow Condensed",Arial'; c.fillText(sub, o + 830, 78, 460); c.font = '500 38px "Barlow Condensed",Arial'; c.fillText('315/70 R22.5   156/150 L   TUBELESS', o + 830, 136, 620); c.font = '500 22px "Barlow Condensed",Arial'; c.fillText('LOAD RANGE L  STEEL BELTED RADIAL  REGROOVABLE  MAX 9.0 BAR COLD  DOT 3226', o + 60, 178, 1100); c.lineWidth = 3; c.strokeStyle = '#ccc'; c.strokeRect(o + 1530, 52, 170, 84); c.font = '600 34px "Barlow Condensed",Arial'; c.fillText('3PMSF', o + 1560, 96, 130); }
   }, { srgb: false, aniso: 16 });
@@ -44,7 +45,7 @@ function rim(b, m, style, dual, D) {
   b.add(new THREE.CylinderGeometry(.004, .004, .07, 6), m.steel, face + .03, .25, 0, 0, 0, X + .3).add(new THREE.CylinderGeometry(.006, .006, .016, 8), m.black, face + .066, .26, 0, 0, 0, X + .3);
 }
 export function makeWheels(m) {
-  const T = tyreGeos(), tyre = pbr(m.R, 'EWT', { color: 0x141416, roughness: .82, surface: 'cast', nrm: .18, rv: .1 }), wall = pbr(m.R, 'EWT', { color: 0x131315, roughness: .74, bumpMap: sideTex('GIRIRAJ', 'HAULMASTER'), bumpScale: 2.2 }), geo = {}, W = pbrSet(m), nut = W.chrome;
+  const T = tyreGeos(), tyre = pbr(m.R, 'EWT', { color: 0x2a2929, roughness: .86, surface: 'cast', nrm: .18, rv: .1 }), wall = pbr(m.R, 'EWT', { color: 0x292828, roughness: .80, bumpMap: sideTex('GIRIRAJ', 'HAULMASTER'), bumpScale: 2.2 }), geo = {}, W = pbrSet(m), nut = W.chrome;
   const build = (dual, drive, style) => {
     const k = `${dual}${drive}${style}`; if (geo[k]) return geo[k]; const b = new Batch(), xs = dual ? [-.172, .172] : [0];
     for (const o of xs) { b.add(drive ? T.drive : T.steer, tyre, o); b.add(T.side[0], wall, o).add(T.side[1], wall, o); }

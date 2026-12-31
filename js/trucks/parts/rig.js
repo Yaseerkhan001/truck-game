@@ -9,6 +9,7 @@ import { makeWheels, TYRE } from './wheels.js';
 import { buildChassis, CHASSIS, track } from './chassis.js';
 import * as H from '../himadri.js';
 import { Caster } from '../../lod.js';
+import { GRIME } from '../../grime.js';
 import { buildInterior, buildDoorCard } from './interior.js';
 import { buildDriver } from './driver.js';
 import { glassGeo } from '../../camera/mirrors.js';
@@ -76,7 +77,7 @@ export function buildRig(options = {}) {
     // Side window glass: 0 closed, 1 fully down inside the door
     window(s, a) { leanW[s] = a; putW(s); }, glass(s, a) { base[s] = a; putW(s); }, reflectPass(on) { api.wasIn ??= false; if (on) { api.wasIn = interior.group.visible; api.wasMan = man.visible; interior.group.visible = man.visible = false; detail.visible = false; } else { interior.group.visible = api.wasIn; man.visible = api.wasMan; } },
     // L: brightness of every lamp circuit, set by the game
-    wear(d) { const u = d.use === d.p, R = m.R, g = d.use.glass; R.uDirt.value = .05 + .6 * d.dirt; const k = u ? 1 : 0, q = d.mark; R.uHurt.value.set(q.fl * k, q.fr * k, q.l * k, q.r * k); H.LAMPOUT.value.set(d.lampOut(true) ? 0 : 1, d.lampOut(false) ? 0 : 1); R.uCrack.value = g > .25 ? (g - .25) / .75 : 0; },
+    wear(d) { const u = d.use === d.p, R = m.R, g = d.use.glass; R.uDirt.value = .12 + .6 * d.dirt; GRIME.value = .22 + .6 * d.dirt; const k = u ? 1 : 0, q = d.mark; R.uHurt.value.set(q.fl * k, q.fr * k, q.l * k, q.r * k); H.LAMPOUT.value.set(d.lampOut(true) ? 0 : 1, d.lampOut(false) ? 0 : 1); R.uCrack.value = g > .25 ? (g - .25) / .75 : 0; },
     lights(L) { const v = { low: L.low ? 14 : 0, high: L.high ? 18 : 0, drl: L.drl ? (L.low ? 1.6 : 5) : L.low ? 1.2 : 0, indL: L.left ? 8 : 0, indR: L.right ? 8 : 0, fog: L.fog ? 8 : 0, rfog: L.rfog ? 8 : 0, roof: L.roof ? 5 : 0, side: L.side ? 3.4 : 0, tail: L.tail ? 1.7 : .06, stop: L.brake ? 9 : .05, rev: L.rev ? 6 : 0, cabin: L.cabin ? 2.2 : 0, work: L.work ? 14 : 0 }; for (const k in v) lm[k].emissiveIntensity = damp(lm[k].emissiveIntensity, v[k], 30, L.dt ?? 1); api.st.cabin = damp(api.st.cabin, L.cabin ? 1 : 0, 6, L.dt ?? 1); m.R.uCabin.value = api.st.cabin * 1.0; m.R.uDash.value = L.dash; interior.dim(L.dash, L); },
     // Everything that moves. t: vehicle state, c: controls and camera context
     animate(t, c, dt) {

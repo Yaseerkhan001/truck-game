@@ -7,18 +7,20 @@ import { Batch, box, boxM, cyl, rbox, patch, lathe } from '../geom.js';
 import { canvasTex, rng } from '../util.js';
 import { std } from '../road.js';
 import { M, wheelGeo, buildTrailer as painted } from '../vehicle.js';
+import { grimy } from '../grime.js';
 import { buildLoad } from './loads.js';
 
 const X = Math.PI / 2, PI = Math.PI, lerp = (a, b, t) => a + (b - a) * t;
 const gloss = (c, o = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: .4, metalness: .05, clearcoat: .8, clearcoatRoughness: .08, envMapIntensity: 1.1, ...o });
 const ribs = (n, lo = 150, hi = 235) => canvasTex(256, 32, (c, w, h) => { for (let x = 0; x < w; x++) { const v = lerp(lo, hi, .5 + .5 * Math.sin(x / w * PI * 2 * n)); c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(x, 0, 1, h); } });
-let TM; const mats = () => TM ??= {
+let TM; const mats = () => TM ??= dusty({
   steel: std(0x2c3033, .55, .5), grey: std(0x6e7377, .5, .6), alu: std(0xc3c7ca, .32, .85), inox: std(0xd6dadc, .14, 1), rail: gloss(0x23282d), red: gloss(0xa3271d), blue: gloss(0x1d4e89), white: gloss(0xe9e7df), yellow: gloss(0xe5a81a), green: gloss(0x1f6b45),
   corr: std(0xffffff, .5, .3, { map: ribs(4) }), planks: std(0x8a6641, .85, 0, { map: canvasTex(256, 256, (c, w, h) => { const r = rng(5); for (let i = 0; i < 8; i++) { const v = 170 + r() * 70; c.fillStyle = `rgb(${v},${v * .93},${v * .84})`; c.fillRect(i * w / 8, 0, w / 8 - 2, h); for (let k = 0; k < 12; k++) { c.fillStyle = `rgba(40,20,5,${r() * .18})`; c.fillRect(i * w / 8 + r() * 26, r() * h, 2, 30 + r() * 90); } c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect((i + 1) * w / 8 - 3, 0, 3, h); } }) }),
   tapeR: std(0xd2261b, .35, 0, { emissive: 0x4a0602, emissiveIntensity: .35 }), tapeW: std(0xf2f0e6, .35, 0, { emissive: 0x55534c, emissiveIntensity: .35 }), hoseR: std(0xc42a1c, .5), hoseY: std(0xe0b01c, .5), hoseK: std(0x111111, .6), canvas: std(0x2f4d6b, .8, 0, { side: 2 }),
-};
+});
+function dusty(o) { for (const k in o) if (!k.startsWith('tape')) grimy(o[k]); return o; }
 const deco = new Map(); // painted panels, made once
-const panel = (key, w, h, draw, o = {}) => { if (!deco.has(key)) deco.set(key, gloss(0xffffff, { map: canvasTex(w, h, draw, { repeat: false }), ...o })); return deco.get(key); };
+const panel = (key, w, h, draw, o = {}) => { if (!deco.has(key)) deco.set(key, grimy(gloss(0xffffff, { map: canvasTex(w, h, draw, { repeat: false }), ...o }))); return deco.get(key); };
 const text = (c, t, x, y, size, col, align = 'center', font = '800', max = c.canvas.width * .84) => { let f = size; do c.font = `${font} ${f}px "Barlow Condensed",sans-serif`; while (c.measureText(t).width > max && (f -= 2)); c.textAlign = align; c.fillStyle = col; c.fillText(t, x, y); };
 
 const tube = (pts, r, seg = 24) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'centripetal'), seg, r, 7);
@@ -47,7 +49,7 @@ const rim = m => { const g = wheelGeo(true), q = new Batch(); for (const [mat, l
 const doorsRear = (T, m, mat, y0, y1, draw) => { // two leaves on real hinges, with lock rods, handles and hinges
   const H = y1 - y0, w = T.halfWidth - .02, out = []; for (const s of [-1, 1]) { const g = new THREE.Group(), q = new Batch(); q.add(box(w, H, .05), mat, -s * w / 2, H / 2, 0); if (draw) q.add(new THREE.PlaneGeometry(w - .06, H - .08), draw(s), -s * w / 2, H / 2, -.027, 0, PI); for (const x of [.3, .78]) { q.add(cyl(.017, H + .06, 10), m.inox, -s * w * x, H / 2, -.055); for (const y of [.2, .5, H * .5, H - .3]) q.add(box(.07, .05, .05), m.grey, -s * w * x, y, -.045); q.add(box(.24, .035, .02), m.inox, -s * (w * x + .1), 1.0 - (x > .5 ? .12 : 0), -.075); q.add(box(.05, .09, .05), m.steel, -s * w * x, .03, -.05).add(box(.05, .09, .05), m.steel, -s * w * x, H - .03, -.05); } for (const y of [.15, H * .36, H * .66, H - .15]) q.add(box(.16, .07, .03), m.steel, -s * .06, y, -.03); q.build(g); g.position.set(s * (w + .01), y0, T.back + .02); g.userData.s = s; out.push(g); } return out;
 };
-const side = (b, T, y0, y1, mat, off = .004, z0 = T.back, z1 = T.front) => { for (const s of [-1, 1]) b.add(new THREE.PlaneGeometry(z1 - z0, y1 - y0), mat(s), s * (T.halfWidth + off), (y0 + y1) / 2, (z0 + z1) / 2, 0, s * X); };
+const side = (b, T, y0, y1, mat, off = .017, z0 = T.back, z1 = T.front) => { for (const s of [-1, 1]) b.add(new THREE.PlaneGeometry(z1 - z0, y1 - y0), mat(s), s * (T.halfWidth + off), (y0 + y1) / 2, (z0 + z1) / 2, 0, s * X); };
 
 const BODY = {
   box(b, T, m, o) {

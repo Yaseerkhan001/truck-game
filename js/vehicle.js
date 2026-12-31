@@ -5,19 +5,30 @@ import { canvasTex, rng, U } from './util.js';
 import { std } from './road.js';
 import { glassGeo } from './camera/mirrors.js';
 import { pbr, rigUniforms } from './trucks/parts/materials.js';
-import { PAL, border, lotus, star, peacock, elephant, letter, artMat } from './art.js';
+import { sideTex } from './trucks/parts/wheels.js';
+import { grimy } from './grime.js';
+import { tarpaulin } from './trailers/tarp.js';
+import { PAL, border, lotus, star, peacock, elephant, letter, artMat as art } from './art.js';
 
 const paint = c => new THREE.MeshPhysicalMaterial({ color: c, roughness: .42, metalness: .08, clearcoat: 1, clearcoatRoughness: .035, envMapIntensity: 1.2 });
 export const M = {
   body: paint(0xdc4a08), blue: paint(0x123f86), yellow: paint(0xe9a514), green: paint(0x0d6a3f), cream: paint(0xe9dcc0),
-  chrome: std(0xd8dadb, .16, 1), black: std(0x121212, .75), rubber: std(0x17171a, .92), frame: std(0x3a1210, .6, .3), glass: new THREE.MeshPhysicalMaterial({ color: 0x07090a, roughness: .05, metalness: .2, envMapIntensity: 1.3 }),
+  chrome: std(0xd8dadb, .16, 1), black: std(0x121212, .75), rubber: std(0x2b2a2a, .9), frame: std(0x3a1210, .6, .3), glass: new THREE.MeshPhysicalMaterial({ color: 0x07090a, roughness: .05, metalness: .2, envMapIntensity: 1.3 }),
   red: std(0x7d0f0c, .3, 0, { emissive: 0xff1a10, emissiveIntensity: .1 }), amberL: std(0xb86a10, .3, 0, { emissive: 0xff8a10, emissiveIntensity: 0 }), amberR: std(0xb86a10, .3, 0, { emissive: 0xff8a10, emissiveIntensity: 0 }), rev: std(0xdddddd, .3, 0, { emissive: 0xffffff, emissiveIntensity: 0 }),
   lamp: std(0xf4f4ee, .1, .2, { emissive: 0xfff0cf, emissiveIntensity: 0 }), fairy: std(0xffe9b8, .4, 0, { emissive: 0xffa53a, emissiveIntensity: 0 }), wood: std(0x7a5532, .85), marigold: std(0xf08a08, .9), tassel: std(0x111015, 1), tarp: std(0x3f5c52, .85), jute: std(0xb59a68, 1), brick: std(0xa04a2c, .95),
 };
 
+const artMat = (...a) => grimy(art(...a)); for (const k of ['body', 'blue', 'yellow', 'green', 'cream', 'chrome', 'black', 'frame', 'wood', 'tarp', 'rubber']) grimy(M[k]);
+
+// Tyre: lettered walls and a tread of blocks between four grooves
+let TY; function tyre() {
+  if (TY) return TY; const grid = (N, m, f) => { const p = [], uv = [], ix = []; for (let i = 0; i <= N; i++) for (let k = 0; k < m; k++) { const [x, r, a, v] = f(i, k); p.push(x, Math.cos(a) * r, Math.sin(a) * r); uv.push(i / N, v); } for (let i = 0; i < N; i++) for (let k = 0; k < m - 1; k++) { const a = i * m + k, c = a + m; ix.push(a, c, a + 1, a + 1, c, c + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+  const P = [[.292, .118], [.315, .139], [.36, .152], [.41, .157], [.455, .152], [.484, .139]], wall = s => { const Q = s > 0 ? [...P].reverse() : P, g = grid(40, 6, (i, k) => [s * Q[k][1], Q[k][0], i / 40 * 6.2832 , 1 - (Q[k][0] - .292) / .196]); if (s < 0) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, 1 - u.getX(i)); } return g; };
+  const xs = [-.139, -.10, -.094, -.084, -.078, -.034, -.028, -.018, -.012, .012, .018, .028, .034, .078, .084, .094, .10, .139], N = 108, tread = grid(N, xs.length, (i, k) => { const x = xs[k], a = Math.abs(x), groove = a > .017 && a < .029 || a > .083 && a < .095; return [x, .5 - Math.max(0, a - .1) * .42 - (groove ? .013 : 0) - (i % 3 === 0 && a > .09 ? .012 : 0), i / N * 6.2832 + a * .16, 0]; });
+  return TY = [[wall(1), wall(-1)], tread];
+}
 export function wheelGeo(dual) {
-  const b = new Batch(), T = [[.3, -.13], [.42, -.145], [.475, -.13], [.5, -.09], [.5, .09], [.475, .13], [.42, .145], [.3, .13]];
-  const tyre = lathe(T, 40), side = dual ? [-.17, .17] : [0]; for (const o of side) { b.add(tyre, M.rubber, o, 0, 0); for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; for (const q of [-.06, .06]) b.add(box(.075, .014, .05), M.rubber, o + q, Math.cos(a) * .503, Math.sin(a) * .503, a); } }
+  const b = new Batch(), side = dual ? [-.17, .17] : [0], wall = M.wall ??= grimy(std(0x2a2929, .84, 0, { bumpMap: sideTex('GIRIRAJ', 'HAULMASTER'), bumpScale: 2 })), [S, K] = tyre(); for (const o of side) { b.add(K, M.rubber, o); for (const g of S) b.add(g, wall, o); }
   const f = side.at(-1), dish = dual ? [[.3, .12], [.27, .1], [.25, -.05], [.12, -.06], [.12, .1], [.0, .12]] : [[.3, .12], [.28, .1], [.26, .06], [.17, .13], [.1, .14], [.09, .2], [0, .21]];
   b.add(lathe(dish, 32), M.yellow, f, 0, 0); b.add(lathe([[.305, .125], [.29, .14], [.275, .12]], 32), M.body, f, 0, 0);
   for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; b.add(cyl(.018, .05, 6), M.chrome, f + (dual ? -.03 : .12), Math.cos(a) * .19, Math.sin(a) * .19, 0, 0, Math.PI / 2); b.add(cyl(.03, .012, 10), M.black, f + (dual ? -.045 : .098), Math.cos(a + .4) * .225, Math.sin(a + .4) * .225, 0, 0, Math.PI / 2); }
@@ -114,7 +125,8 @@ function buildInterior() {
 }
 function lotusLamp(b) { garland(b, -.12, .12, 2.3, 4.8, .1, 8, .02); }
 
-export function buildTrailer(kind) {
+export function buildTrailer(look) {
+  const [kind, item] = look.split(':');
   const root = new THREE.Group(), b = new Batch(), F = .9, B = -9.4, L = F - B, H = 2.05, y0 = 1.32, W = 1.25;
   for (const x of [-.45, .45]) { const z1 = -1.95, z0 = B + .2; b.add(box(.12, .34, z1 - z0), M.frame, x, 1.05, (z0 + z1) / 2).add(box(.12, .055, F - .2 - z1), M.frame, x, 1.2, (F - .2 + z1) / 2); } b.add(box(W * 2, .1, L), M.wood, 0, y0 - .06, (F + B) / 2); for (let z = B + .3; z < F; z += 1.1) b.add(box(W * 2, .1, .1), M.frame, 0, 1.18, z);
   const N = 5, pw = L / N, cols = [PAL.blue, PAL.red, PAL.green, PAL.orange, PAL.teal];
@@ -131,7 +143,7 @@ export function buildTrailer(kind) {
   const mz = (F + B) / 2, r = rng(4);
   if (kind === 'sacks') { for (let l = 0; l < 3; l++) for (let z = B + .6; z < F - .3; z += .92) for (let x = -1; x <= 1; x++) if (l < 2 || Math.abs(x) < 1) b.add(rbox(.78, .3, .9, .12), M.jute, x * .8 + (r() - .5) * .06, y0 + H - .22 + l * .27, z + (r() - .5) * .1, 0, (r() - .5) * .2); for (let z = B + 1; z < F; z += 1.6) b.add(patch((u, v) => { const a = (u - .5) * 2; return [a * 1.27, y0 + H + .62 - Math.abs(a) ** 3 * .55, z + v * .04]; }, 14, 1), M.black); }
   else if (kind === 'bricks') { for (let z = B + .5; z < F - .3; z += .62) for (let x = -1; x <= 1; x++) { const h = .55 + r() * .12; b.add(box(.76, h, .58), M.brick, x * .79, y0 + H - .25 + h / 2 - .1, z); } }
-  else { b.add(loft([[B + .08, y0 + H - .1], [F - .08, y0 + H - .1], [F - .2, y0 + H + .5], [mz + 2, y0 + H + .72], [mz, y0 + H + .6], [mz - 2.4, y0 + H + .74], [B + .25, y0 + H + .46]], W + .02, { r: .42, round: .3 }), M.tarp); for (let z = B + .8; z < F - .3; z += 1.3) b.add(patch((u, v) => { const a = (u - .5) * 2; return [a * 1.29, y0 + H + .74 - Math.abs(a) ** 5 * .7, z + v * .04 + a * .3]; }, 18, 1), M.cream); }
+  else tarpaulin(b, item, { W, B, F, top: y0 + H });
   root.add(b.build()); const wheels = []; for (const z of [-7, -8.25]) for (const x of [-.93, .93]) { b.map.clear; const w = wheel(true, x); w.position.set(x, .5, z); root.add(w); wheels.push(w); const ax = new THREE.Mesh(cyl(.07, 1.8, 8).rotateZ(Math.PI / 2), M.black); ax.position.set(0, .5, z); if (x > 0) root.add(ax); }
   // Landing legs slide down when the trailer is parked. Its lamps go dark without the truck's cable
   const lg = new Batch(); for (const x of [-.55, .55]) lg.add(box(.085, .62, .085), M.black, x, .65, -2.4).add(box(.26, .03, .26), M.frame, x, .34, -2.4); lg.add(box(1.02, .05, .05), M.frame, 0, .56, -2.4); const legs = lg.build(); root.add(legs); const dark = new Map(); let live = true;
