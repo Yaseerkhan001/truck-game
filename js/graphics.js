@@ -46,7 +46,7 @@ const PRE = {
   ultra:  T(      0, 2,    1,  1024,  2,  2,  3,  1,  4, 1,   2,  3,  4,  28,   2,  4, 1, 1,   1,   .3),
 };
 // Phones draw more dots on a small screen and get warm, so the middle levels are lighter there
-if (COARSE) { Object.assign(PRE.medium, { gMax: 1.4, gTex: '512', gDetail: '1', gAA: '2', gAO: 0, gMist: 0, gMir: '1', gDist: '1', gShadow: '1', gCars: 18, gPart: '1' }); Object.assign(PRE.high, { gDetail: '1', gFar: 0, gMir: '2', gDist: '2', gVeg: '1', gShadow: '2', gMin: .8 }); PRE.ultra.gCap = '60'; }
+if (COARSE) { Object.assign(PRE.medium, { gMax: 1.4, gTex: '512', gDetail: '1', gModel: '0', gAA: '2', gAO: 0, gMist: 0, gMir: '1', gDist: '1', gShadow: '1', gCars: 18, gPart: '1' }); Object.assign(PRE.high, { gDetail: '1', gFar: 0, gMir: '2', gDist: '2', gVeg: '1', gShadow: '2', gMin: .8 }); PRE.ultra.gCap = '60'; }
 export const LADDER = ['saver', 'vlow', 'low', 'medium', 'high', 'ultra'], GOAL = { saver: 30, vlow: 30, low: 30, medium: 45, high: 60, ultra: 60 };
 // Auto climbs these steps one by one: more detail first, then more frames
 const STEPS = [['saver', 30], ['vlow', 30], ['low', 30], ['medium', 30], ['medium', 60], ['high', 60], ['ultra', 60]], TOP = COARSE ? 5 : 6;

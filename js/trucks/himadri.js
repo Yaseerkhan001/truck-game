@@ -52,8 +52,10 @@ export function buildCab(m, lm, opt, D) {
   const b = new Batch(), out = {}, P = m.paint;
   // Roof shell and crown
   const vm = v => 1 - (1 - v) ** 1.75; b.add(S.panel({ l: aZ(2.93, -1), r: aZ(2.93), b: 3.045, t: 3.86, nu: 64, nv: 22, th: .025, vmap: vm }), P);
-  b.add(grid(steps(24, -1, 1), steps(8), (u, v) => { const a = lerp(0, 3, Math.abs(u)) * Math.sign(u), q = S.at(a, 3.858), e = lerp(1, .0, v); return [q[0] * e, 3.858 + .022 * (1 - e * e), lerp(3.2, q[2], e)]; }), P);
+  b.add(grid(steps(24, -1, 1), steps(8), (u, v) => { const a = S.aZ(2.93, 3.858) * u, q = S.at(a, 3.858), e = lerp(1, .0, v), z = lerp(2.93, q[2], e); return [q[0] * e, 3.858 + .022 * (1 - e * e) * Math.min(1, (z - 2.93) / .25), z]; }), P);
   b.add(grid([0, 1], [0, 1], (u, v) => [lerp(-1, 1, 1 - u) * .97, lerp(3.75, 3.86, v), 2.925]), P);
+  // Closes the joint between roof and rear wall
+  for (const s of [-1, 1]) b.add(grid([0, .5, 1], steps(14, 3.0, 3.835), (u, y) => { const z = lerp(3.14, 2.905, s > 0 ? u : 1 - u); return [s * (S.side(Math.max(z, 2.96), y) - .006), y, z]; }), P);
   // Side behind the doors, lower quarter with wheel arch, B-pillar line
   pair(b, P, { l: aZ(doorR - .012), r: 3, b: DB, t: 3.034, nu: 14, nv: 26, warp: (u, v) => -.006 * Math.exp(-(((v - .18) / .02) ** 2)) });
   const zu = (z0, z1) => u => lerp(z0, z1, u); pair(b, P, { l: aZ(4.36), r: aZ(3.14), b: u => Math.max(arch(lerp(4.36, 3.14, u)), .56), t: DB - .012, nu: 34, nv: 6 });
