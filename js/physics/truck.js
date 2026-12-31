@@ -2,7 +2,10 @@
 // The simulation lives in this.dyn, this.eng, this.box, this.brk. Public fields (x, y, z, yaw and so on) are copies
 // blended between physics steps by present(), so drawing never changes the simulation.
 import { G0, RPM, clamp, ease, lerp, smooth, toward, wrap } from './maths.js';
-import { makeConfig, TRAILER } from './config.js';
+import { makeConfig } from './config.js';
+import { HAUL } from '../trailers/defs.js';
+import { HOLD } from '../trailers/cargo.js';
+import { Freight } from './load.js';
 import { Dynamics } from './dynamics.js';
 import { Engine } from './engine.js';
 import { Gearbox } from './gearbox.js';
@@ -15,17 +18,19 @@ const POSE = ['x', 'y', 'z', 'pitch', 'roll', 'ty', 'tpitch', 'troll', 'sp', 'sr
 
 export class Truck {
   constructor(world, spec) {
-    this.w = world; this.dyn = new Dynamics(); this.eng = new Engine(); this.box = new Gearbox(); this.brk = new Brakes(); this.aid = new Assists(); this.dmg = new Damage();
-    Object.assign(this, { odo: 0, trip: 0, tripT: 0, litres: 0, burned: 0, lift: 0, liftOn: false, fuel: 1, cargoDamage: 0, trailerOn: true, trailerLen: TRAILER.len, trailerMass: TRAILER.mass, cargo: 12000, cargoH: null, diff: false, retard: 0, cruise: 0, outside: 30, use: 2.6, avg: 0, l100: 38, inst: 0, lph: 0, range: 0, oil: 0, volt: 24.6, fogOn: false, ebrake: false, dropped: null, vib: 0, steps: 0, a: {}, b: {} });
+    this.w = world; this.dyn = new Dynamics(); this.eng = new Engine(); this.box = new Gearbox(); this.brk = new Brakes(); this.aid = new Assists(); this.dmg = new Damage(); this.T = HAUL; this.freight = new Freight(); this.item = null; this.hook = { air: true, cable: true, legs: 0 };
+    Object.assign(this, { odo: 0, trip: 0, tripT: 0, litres: 0, burned: 0, lift: 0, liftOn: false, fuel: 1, cargoDamage: 0, trailerOn: true, cargo: 12000, cargoH: null, diff: false, retard: 0, cruise: 0, outside: 30, use: 2.6, avg: 0, l100: 38, inst: 0, lph: 0, range: 0, oil: 0, volt: 24.6, fogOn: false, ebrake: false, dropped: null, vib: 0, steps: 0, a: {}, b: {} });
     this.setSpec(spec); this.reset(0, 0, 0);
   }
-  setSpec(s) { this.spec = s; this.c = makeConfig(s); this.travel = this.c.axles.map(() => [0, 0]); this.ttravel = TRAILER.axles.map(() => [0, 0]); this.a.travel = this.b.travel = null; if (!s.axles?.some(a => a.lift)) this.liftOn = false; this.retard = Math.min(this.retard ?? 0, this.stages); this.key = null; this.box.reset(); this.box.i = this.c.gearbox.crawlers.length; if (this.st) { const T = this.b.tyaw; this.load_(true); this.dyn.place(this.b.x, this.b.z, this.b.yaw, this.w, T); this.pose(1); this.a = this.copy(this.b); this.present(1); } }
+  setSpec(s) { this.spec = s; this.c = makeConfig(s); this.travel = this.c.axles.map(() => [0, 0]); this.ttravel = this.T.axles.map(() => [0, 0]); this.a.travel = this.b.travel = null; if (!s.axles?.some(a => a.lift)) this.liftOn = false; this.retard = Math.min(this.retard ?? 0, this.stages); this.key = null; this.box.reset(); this.box.i = this.c.gearbox.crawlers.length; if (this.st) { const T = this.b.tyaw; this.load_(true); this.dyn.place(this.b.x, this.b.z, this.b.yaw, this.w, T); this.pose(1); this.a = this.copy(this.b); this.present(1); } }
+  // Another trailer behind the truck: masses, axles and size all come from its entry
+  setTrailer(T, item = null) { this.item = item; this.freight.reset(); this.freight.temp = item?.temp ?? this.outside; if (T === this.T) { this.key = null; return; } this.T = T; this.ttravel = T.axles.map(() => [0, 0]); this.dyn.w = this.dyn.w.filter(w => !w.trail); this.a.ttravel = this.b.ttravel = null; this.key = null; if (this.st) { this.load_(true); this.dyn.pin(); this.dyn.settle(this.w); this.pose(1); this.a = this.copy(this.b); this.present(1); } }
   get stages() { return this.c.retarder?.stages ?? 0; }
   get mass() { return this.dyn.A.m + (this.trailerOn ? this.dyn.B.m : 0); }
   get kmh() { return Math.abs(this.v) * 3.6; }
   get v() { return this.dyn.speed(); }
   set v(v) { this.dyn.setSpeed(v); if (this.box && Math.abs(v) > 1) { const n = this.box.list(this.c).length; let k = 0; for (let i = 0; i < n; i++) if (this.box.rpmAt(this.c, i, v) > 1150) k = i; this.box.i = k; this.box.phase = 0; this.eng.w = Math.max(63, this.box.rpmAt(this.c, k, v) / RPM); } }
-  get engine() { return this.eng.state !== 'off'; } set engine(on) { on ? this.eng.start(this.fuel > 0) : this.eng.stop(); }
+  get engine() { return this.eng.state !== 'off'; } set engine(on) { on ? this.eng.start(this.fuel > 0 && this.dmg.canCrank) : this.eng.stop(); }
   get rpm() { return this.eng.rpm; } get load() { return this.eng.load; } get boost() { return this.eng.boost * this.c.engine.boost * this.eng.load ** .15; }
   get temp() { return this.eng.temp; } set temp(v) { this.eng.temp = v; } get air() { return this.brk.tank; }
   get gear() { const b = this.box; return b.neutral ? 0 : b.dir * (b.i + 1); } get gearName() { return this.box.name(this.c); } get shift() { return this.box.phase ? .3 : 0; }
@@ -41,7 +46,7 @@ export class Truck {
     const s = this.st = { x, z, yaw }; this.b = { x, z, yaw, tyaw: yaw }; this.steerT = 0; this.dyn.steer = 0; this.box.reset(); this.box.i = this.c.gearbox.crawlers.length; this.eng.reset(); this.brk.reset(); this.aid.reset(); this.load_(true); this.dyn.place(s.x, s.z, s.yaw, this.w); this.pose(1); this.a = this.copy(this.b); this.present(1);
   }
   // Rebuild masses when the load, trailer or truck changes, and every few seconds as fuel burns off
-  load_(force) { const k = `${this.trailerOn}|${this.cargo}|${this.cargoH}|${this.spec.id}|${this.spec.wb}`, kg = this.fuel * this.c.tank * DIESEL; if (k === this.key && !force && Math.abs(kg - this.fuelKg) < 8) return; const changed = k !== this.key; this.key = k; this.fuelKg = kg; this.dyn.setup(this.c, this.trailerOn ? TRAILER : null, kg, this.trailerOn ? this.cargo : 0, this.cargoH); if (changed && !force) { this.dyn.pin(); this.dyn.settle(this.w); } }
+  load_(force) { const k = `${this.trailerOn}|${this.T.id}|${this.cargo}|${this.cargoH}|${this.spec.id}|${this.spec.wb}`, kg = this.fuel * this.c.tank * DIESEL; if (k === this.key && !force && Math.abs(kg - this.fuelKg) < 8) return; const changed = k !== this.key; this.key = k; this.fuelKg = kg; this.freight.set(this.T, this.item, this.trailerOn ? this.cargo : 0, HOLD[this.T.secure] ?? .6); this.dyn.setup(this.c, this.trailerOn ? this.T : null, kg, this.trailerOn ? this.cargo : 0, this.cargoH); if (changed && !force) { this.dyn.pin(); this.dyn.settle(this.w); } }
 
   // Direction selector: 'R' reverse, 'N' neutral, 'D' forward. Reverse and forward only go in when the truck is nearly still
   select(k) {
@@ -77,25 +82,25 @@ export class Truck {
     let gas = inp.gas, brake = inp.brake; const auto = b.mode === 'auto'; if (gas > .1 && this.park && inp.any && !b.neutral) this.park = false; if (this.cruise && (inp.brake > .025 || inp.hand || inp.clutch > .3 || v < 3 || b.neutral)) this.cruise = 0;
     b.pedal = inp.clutch ?? 0; b.grind = Math.max(0, b.grind - dt); const hand = inp.hand ? 1 : 0; this.hand = toward(this.hand ?? 0, hand, dt * 4); const alive = e.running && this.fuel > 0;
     // Road load as the truck's computer sees it: slope, rolling resistance and air
-    const A = d.A, m = this.mass; let sl = 0, rr = 0, Nt = 0, mu = 0; for (const w of d.w) { sl += w.N * (w.gx * Math.sin(A.yaw) + w.gz * Math.cos(A.yaw)); rr += w.N * w.surf.crr * w.roll; Nt += w.N; mu += w.N * w.surf.mu; } A.sl = Nt ? sl / Nt : 0; this.gradeS = ease(this.gradeS ?? A.sl, A.sl, 5, dt); this.muAvg = Nt ? mu / Nt : .8; this.rr = rr; const drag = .6 * (c.tractor.cda + (this.trailerOn ? TRAILER.cda : 0)) * v * v; this.dragF = drag; this.resist = m * G0 * this.gradeS * b.dir + rr + drag;
+    const A = d.A, m = this.mass; let sl = 0, rr = 0, Nt = 0, mu = 0; for (const w of d.w) { sl += w.N * (w.gx * Math.sin(A.yaw) + w.gz * Math.cos(A.yaw)); rr += w.N * w.surf.crr * w.roll; Nt += w.N; mu += w.N * w.surf.mu; } A.sl = Nt ? sl / Nt : 0; this.gradeS = ease(this.gradeS ?? A.sl, A.sl, 5, dt); this.muAvg = Nt ? mu / Nt : .8; this.rr = rr; const drag = .6 * (c.tractor.cda + (this.trailerOn ? this.T.cda : 0)) * v * v; this.dragF = drag; this.resist = m * G0 * this.gradeS * b.dir + rr + drag;
     this.kickT = gas > .97 ? this.kickT + dt : 0; const S = { c, dyn: d, box: b, eng: e, truck: this, world: W, v, gas: alive ? gas : 0, brake, stage: this.retard, stages: this.stages, cruise: this.cruise, resist: this.resist, mass: m, dir: b.dir, park: this.park, drive: this.drive, lock: this.diff, mu: this.muAvg }, o = this.aid.step(dt, S); gas = o.gas; this.pedals.gas = gas; this.pedals.brake = o.extra > 0 ? Math.max(brake, Math.min(1, o.extra / 8)) : brake; this.pedals.clutch = b.pedal; const stage = gas > .04 ? 0 : o.stage; this.stageOn = stage;
     // Gearbox and clutch
     let shaft = 0; for (const w of d.dw) shaft += w.om / d.dw.length; const gs = { v: b.dir > 0 ? v : -v, gas, brake: o.brake, grade: this.gradeS * b.dir, mass: m, resist: this.resist, accel: this.accel * b.dir, retard: Math.max(stage, this.ebrake && gas <= .04 ? 2 : 0), kick: this.kickT > .35 && this.kickT < .9, shaft: shaft, hold: this.park || o.brake > .3 && gas < .3 }; if (auto && e.running && !this.park && !b.neutral) b.decide(c, e, gs, dt); const g = b.step(dt, c, e, gs);
     // Engine and retarder
-    const ret = v * b.dir > .5 ? retarder(c, stage, shaft, e.temp) : { T: 0, W: 0 }; this.retT = ret.T; if (e.rpm > c.engine.cut + 250) this.dmg.add('engine', dt * (e.rpm - c.engine.cut - 250) * .00012); const T = e.step(dt, c.engine, gas, { hold: g.hold, exhaust: g.sync || this.ebrake && gas <= .04 ? 1 : stage ? stage / (this.stages || 1) : 0, cut: Math.max(o.cut, g.cut), fuel: this.fuel > 0, open: g.cap < 1 || !g.G });
-    Object.assign(d.drv, { Te: T, Ie: c.engine.inertia, we: e.w, G: g.G, cap: g.cap, mult: g.mult, ret: Math.abs(ret.T), lock: this.diff }); e.health = this.dmg.p.engine; this.brk.health = this.dmg.p.brakes;
-    this.brk.step(dt, c, d, e, { pedal: o.brake, extra: o.extra, park: this.park, hand: this.hand, abs: this.aid.on.abs, ebs: this.aid.on.ebs, v });
-    this.steering(dt, inp, v); const D = this.dmg.p; for (const w of d.w) { w.grip = 1 - .3 * D.tyres; w.roll = 1 + 2 * D.tyres; w.sus = 1 - .45 * D.suspension; } d.toe = .02 * D.steering * this.dmg.side; this.lift = d.lift = ease(this.lift, this.liftOn ? 1 : 0, 1.4, dt);
+    const ret = v * b.dir > .5 ? retarder(c, stage, shaft, e.temp, this.dmg.use.gearbox) : { T: 0, W: 0 }; this.retT = ret.T; const T = e.step(dt, c.engine, gas, { hold: g.hold, exhaust: g.sync || this.ebrake && gas <= .04 ? 1 : stage ? stage / (this.stages || 1) : 0, cut: Math.max(o.cut, g.cut), fuel: this.fuel > 0, open: g.cap < 1 || !g.G });
+    Object.assign(d.drv, { Te: T, Ie: c.engine.inertia, we: e.w, G: g.G, cap: g.cap, mult: g.mult, ret: Math.abs(ret.T), lock: this.diff }); d.drv.eta = c.tractor.drive * (d.lossy ?? 1);
+    this.brk.step(dt, c, d, e, { pedal: o.brake, extra: o.extra, park: this.park, hand: this.hand, abs: this.aid.on.abs, ebs: this.aid.on.ebs, v, air: this.hook.air });
+    this.steering(dt, inp, v); this.lift = d.lift = ease(this.lift, this.liftOn ? 1 : 0, 1.4, dt);
     // Move
-    A.vy0 = A.vy; A.vp0 = A.vp; const e0 = d.w.map(w => w.F); d.step(dt, SUB, W); e.w = d.drv.we; this.drive = d.dw.reduce((s, w) => s + w.Fx, 0) * b.dir; this.clutchT = d.drv.T;
+    A.vy0 = A.vy; A.vp0 = A.vp; const e0 = d.w.map(w => w.F); d.free = this.trailerOn ? this.freight.step(dt, d.B, this.outside) : null; if (d.free && this.hook.legs > .25 && Math.abs(v) > .25) { d.free.Ff -= Math.sign(v) * 9000 * this.hook.legs; this.dmg.hurt('tBody', dt * .004 * Math.abs(v)); } d.step(dt, SUB, W); e.w = d.drv.we; this.drive = d.dw.reduce((s, w) => s + w.Fx, 0) * b.dir; this.clutchT = d.drv.T;
     this.accel = ease(this.accel, A.af, 9, dt); this.lat = ease(this.lat, A.al, 9, dt); this.spin += shaft * dt;
-    this.cabin(dt); this.books(dt, ret, o); this.collide(dt); this.watch(dt, e0); this.a = this.b; this.pose(dt);
+    this.cabin(dt); this.books(dt, ret, o); this.collide(dt); this.watch(dt, e0); this.dmg.step(dt, this); this.dmg.apply(this); this.a = this.b; this.pose(dt);
   }
   // Steering wheel: limited hand speed. A key can only be fully on, so at speed it asks for a side force the truck can hold, up to 1.6 times
   // that without steering help. Sticks and the mouse get more room, a real wheel is never limited. A tap turns gently, a held key faster. Let go, and the tyres pull it straight over about
   // three metres of rolling, so it stays put at a standstill
   steering(dt, inp, v) {
-    const K = this.c.steer, wb = this.c.wb, u = Math.abs(v), assist = (this.engine ? 1 : .35) * (1 - .4 * this.dmg.p.steering), side = this.aid.on.esc ? Math.min(K.lateral, tipping(this.dyn) * G0 * .72) : K.lateral, help = inp.steerHelp ?? 1, force = side * (inp.analog ? lerp(4, 1.5, help) : lerp(1.6, 1, help)); let t, r;
+    const K = this.c.steer, wb = this.c.wb, u = Math.abs(v), assist = (this.engine ? 1 : .35) * (1 - .4 * this.dmg.use.steering), side = this.aid.on.esc ? Math.min(K.lateral, tipping(this.dyn) * G0 * .72) : K.lateral, help = inp.steerHelp ?? 1, force = side * (inp.analog ? lerp(4, 1.5, help) : lerp(1.6, 1, help)); let t, r;
     if (inp.angle != null) { t = clamp(inp.angle, -1, 1) * K.lock; r = K.rate * 1.25; } else { const lim = Math.min(K.lock, Math.atan(wb * force / Math.max(u * u, .1)) + .0055 * force); t = inp.steer * lim; const back = Math.abs(inp.steer) < .02, way = back ? 0 : Math.sign(inp.steer); this.held = way && way === this.way ? this.held + dt : 0; this.way = way; r = inp.analog ? K.rate * 1.2 : back ? Math.min(.42, Math.min(.05, u * .03) + Math.abs(this.steerT) * u / 3) * (inp.steerBack ?? 1) : lerp(.68, .17, smooth(1, 24, u)) * (.4 + .6 * Math.min(1, this.held / .4)) * (Math.sign(t) !== Math.sign(this.steerT) ? 1.7 : 1); r *= inp.steerSpeed ?? 1; }
     this.steerT = toward(this.steerT, t, r * assist * dt); this.dyn.steer = this.steerT;
   }
@@ -112,14 +117,14 @@ export class Truck {
   }
   // Slides, cargo, rough ground and rollover
   watch(dt) {
-    const d = this.dyn, A = d.A, B = d.B; let k = 0, off = 0, n = 0; for (const w of d.w) { if (w.N > 500) { const s = Math.hypot(w.R * w.om - w.vf, w.vl); k = Math.max(k, clamp((w.rho - .85) * .8, 0, 1) * clamp(s / 1.2, 0, 1)); } if (!w.trail) { off += w.loose ? 1 : 0; n++; } if (w.x > w.cfg.up + .012 && w.v > .3) { this.dmg.add('suspension', dt * .08 * w.v); this.dmg.add('tyres', dt * .05 * w.v); } }
-    this.skid = k > this.skid ? ease(this.skid, k, 14, dt) : Math.max(0, this.skid - dt * 2.5); this.offroad = ease(this.offroad, off / n, 6, dt); this.hit = Math.max(0, this.hit - dt * 2); this.touch = Math.max(0, (this.touch ?? 0) - dt);
-    if (d.jack > .15) { if (this.hit < .3) { this.hit = Math.min(1, .3 + d.jack); this.dmg.add('body', d.jack * .06); this.w.onHit(1 + d.jack * 3, 0); } } d.jack = 0;
-    if (this.trailerOn) { let h = 0; const L = Math.abs(B.al), z = Math.abs((B.vy - (this.bvy ?? B.vy)) / dt); this.bvy = B.vy; this.jolt = ease(this.jolt ?? 0, z, 30, dt); if (this.touch <= 0 && L > 3.4 && this.kmh > 12) h += (Math.min(L, 9) - 3.4) * .03; if (this.touch <= 0 && B.af < -6.6) h += .012; if (this.jolt > 7) h += (this.jolt - 7) * .012; if (B.lie) h += .3; this.cargoDamage = Math.min(1, this.cargoDamage + h * dt); }
-    if (!this.rolled && (Math.abs(A.roll) > .75 || (d.on && Math.abs(B.roll) > .75))) { this.rolled = true; this.dmg.add('body', .4); this.dmg.add('suspension', .2); this.eng.stop(); this.w.onEvent?.('rolled'); }
+    const d = this.dyn, A = d.A, B = d.B; let k = 0, off = 0, n = 0; for (const w of d.w) { if (w.N > 500) { const s = Math.hypot(w.R * w.om - w.vf, w.vl); k = Math.max(k, clamp((w.rho - .85) * .8, 0, 1) * clamp(s / 1.2, 0, 1)); } if (!w.trail) { off += w.loose ? 1 : 0; n++; } }
+    this.skid = k > this.skid ? ease(this.skid, k, 14, dt) : Math.max(0, this.skid - dt * 2.5); this.offroad = ease(this.offroad, off / n, 6, dt); this.hit = Math.max(0, this.hit - dt * 2); this.touch = Math.max(0, (this.touch ?? 0) - dt); if (!this.touch) this.dmg.ep = 0;
+    if (d.jack > .15) { if (this.hit < .3) { this.hit = Math.min(1, .3 + d.jack); this.dmg.hurt('body', d.jack * .06); this.w.onHit(1 + d.jack * 3, 0); } } d.jack = 0;
+    if (this.trailerOn) { let h = 0; const L = Math.abs(B.al), z = Math.abs((B.vy - (this.bvy ?? B.vy)) / dt); this.bvy = B.vy; this.jolt = ease(this.jolt ?? 0, z, 30, dt); if (this.touch <= 0 && L > 3.4 && this.kmh > 12) h += (Math.min(L, 9) - 3.4) * .03; if (this.touch <= 0 && B.af < -6.6) h += .012; if (this.jolt > 7) h += (this.jolt - 7) * .012; if (this.freight.liquid) h = 0; else if (this.item) h *= Math.max(.2, 1.3 - this.freight.hold * this.freight.tight * .5); if (B.lie) h += .3; if (this.freight.hurt) { this.cargoDamage = Math.min(1, this.cargoDamage + this.freight.hurt); this.freight.hurt = 0; } this.cargoDamage = Math.min(1, this.cargoDamage + h * dt); }
+    if (!this.rolled && (Math.abs(A.roll) > .75 || (d.on && Math.abs(B.roll) > .75))) { this.rolled = true; this.dmg.hurt('body', .4); this.dmg.hurt('suspension', .2); this.eng.stop(); this.w.onEvent?.('rolled'); }
   }
 
-  circles() { const d = this.dyn, o = []; for (const f of this.spec.circles) o.push([d.A.x + d.A.s * (f - d.A.cg), d.A.z + d.A.c * (f - d.A.cg), 1.25, f, d.A]); if (this.trailerOn) for (let f = -.4; f > -10.4; f -= 2.4) o.push([d.B.x + d.B.s * (f - d.B.cg), d.B.z + d.B.c * (f - d.B.cg), 1.25, f, d.B]); return o; }
+  circles() { const d = this.dyn, o = []; for (const f of this.spec.circles) o.push([d.A.x + d.A.s * (f - d.A.cg), d.A.z + d.A.c * (f - d.A.cg), 1.25, f, d.A]); if (this.trailerOn) { const T = this.T, r = T.halfWidth, z0 = -.32, z1 = T.back + r, n = Math.ceil((z0 - z1) / 2.2), put = (f, l, q) => o.push([d.B.x + d.B.s * (f - d.B.cg) + d.B.c * l, d.B.z + d.B.c * (f - d.B.cg) - d.B.s * l, q, f, d.B]); for (let i = 0; i <= n; i++) put(z0 + (z1 - z0) * i / n, 0, r); for (const l of [-1, 1]) put(T.back + .3, l * (r - .3), .3); } return o; }
   collide(dt) { this.dyn.frames(); for (const q of this.circles()) { const p = this.w.push(q[0], q[1], q[2], q[4] === this.dyn.A && q[3] < this.c.wb * .75); if (p) this.impact(q, p, dt); } }
   // Collision impulse with friction. Mostly crushes rather than bounces, and works on whichever body was struck
   impact([cx, cz, rad, f, b], [nx, nz, depth, soft = 0, ov = 0, other], dt) {
@@ -127,7 +132,7 @@ export class Truck {
     // Position first: ease the bodies apart without adding speed
     const cr = rx * nz - rz * nx, k = 1 / b.m + cr * cr / b.I, give = mo ? b.m / (b.m + mo) : 0, push = Math.min(depth, .12) * .35 * (1 - give) / k; if (give) other.move?.(-nx * Math.min(depth, .12) * .5 * give, -nz * Math.min(depth, .12) * .5 * give); b.x += nx * push / b.m; b.z += nz * push / b.m; b.yaw = wrap(b.yaw - cr * push / b.I);
     this.touch = .6; if (vn < 0) { const J = -(1.05) * vn / (k + (mo ? 1 / mo : 0)), tx = -nz, tz = nx, vt = vx * tx + vz * tz, ct = rx * tz - rz * tx, Jt = clamp(-vt / (1 / b.m + ct * ct / b.I), -.35 * J, .35 * J), jx = nx * J + tx * Jt, jz = nz * J + tz * Jt; b.vx += jx / b.m; b.vz += jz / b.m; b.r += (jx * rz - jz * rx) / b.I; if (mo) other.shove?.(-(nx * J) / mo, -(nz * J) / mo);
-      const e = Math.max(0, -vn - .8), share = mo ? Math.min(1, mo / b.m * 1.6) : 1; if (e > 0 && this.hit < .3) { this.hit = Math.max(.6, Math.min(1, .3 + e / 6) * share); this.dmg.hit(e, f, this.c.wb, tr, rx * this.dyn.A.c - rz * this.dyn.A.s, share); this.cargoDamage = Math.min(1, this.cargoDamage + e * .008 * share); this.w.onHit(e * (mo ? Math.max(.5, share) : 1), soft); } }
+      const f3 = this.dyn.A, side = rx * f3.c - rz * f3.s, nf = -(nx * b.s + nz * b.c); this.dmg.scrape(Math.abs(vt) * dt, tr, side); const e = Math.max(0, -vn - .8), share = mo ? Math.min(1, mo / b.m * 1.6) : 1; if (e > 0) this.dmg.hit(e, { f, wb: this.c.wb, trailer: tr, left: Math.abs(side) < .3 ? 0 : Math.sign(side), nf, k: share }); if (e > 0 && this.hit < .3) { this.hit = Math.max(.6, Math.min(1, .3 + e / 6) * share);  this.cargoDamage = Math.min(1, this.cargoDamage + e * .008 * share); this.w.onHit(e * (mo ? Math.max(.5, share) : 1), soft); } }
   }
 
   // Work out where everything is for drawing. The truck body hangs between the ground plane under the wheels and its springs

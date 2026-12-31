@@ -78,11 +78,12 @@ export class Terrain {
     const blocks = new Map(), D = (N - 1) / 5; for (let q = 0; q < idx.length; q += 6) { const k = idx[q], b = Math.floor(k % N / D) + 5 * Math.floor(Math.floor(k / N) / D); (blocks.get(b) ?? blocks.set(b, []).get(b)).push(...idx.slice(q, q + 6)); }
     for (const list of blocks.values()) { const t = new THREE.BufferGeometry(); for (const k in g.attributes) t.setAttribute(k, g.attributes[k]); t.setIndex(list); const box = new THREE.Box3(), v = new THREE.Vector3(); for (const k of list) box.expandByPoint(v.fromBufferAttribute(g.attributes.position, k)); t.boundingBox = box; t.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(t, mat); m.matrixAutoUpdate = false; group.add(m); }
   }
-  material() {
+  material(wood = false) {
+    const W = s => wood ? s.replace('smoothstep(60.,200.,vWP.y)*(1.-rk)*.8', 'vW*(1.-rk)*.85').replace('varying float vF;', 'varying float vF,vW;') : s;
     return patchMaterial(new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .8 }), {
-      key: 'terrain', vertDecl: 'attribute float aField;varying float vF;varying vec3 vB;', vert: 'vF=aField;vB=vWP;',
-      decl: `varying float vF;varying vec3 vB;float gRock;vec3 gRW,gRG;${ROCK_GLSL}`,
-      color: `
+      key: wood ? 'terrainW' : 'terrain', vertDecl: wood ? 'attribute vec2 aField;varying float vF,vW;varying vec3 vB;' : 'attribute float aField;varying float vF;varying vec3 vB;', vert: wood ? 'vF=aField.x;vW=aField.y;vB=vWP;' : 'vF=aField;vB=vWP;',
+      decl: W(`varying float vF;varying vec3 vB;float gRock;vec3 gRW,gRG;${ROCK_GLSL}`),
+      color: W(`
       { vec2 p=vB.xz; float dist=length(vWP-cameraPosition), slope=1.-vWN.y;
         vec4 a=texture2D(tDetail,p*.19), b=texture2D(tDetail,p*.021+.3), c=texture2D(tDetail,p*.0019);
         vec3 grass=mix(vec3(.05,.095,.016),vec3(.17,.125,.05),smoothstep(.3,.75,c.g*.6+b.g*.4));
@@ -104,7 +105,7 @@ export class Terrain {
         col=mix(col,vec3(.2,.17,.12),(1.-smoothstep(.7,2.2,vWP.y+b.a))*(1.-rk));
         col=mix(col,vec3(.05,.085,.022)*(.6+b.a),smoothstep(60.,200.,vWP.y)*(1.-rk)*.8);
         float g=mix(a.r,.5,smoothstep(60.,220.,dist)); col*=.62+.76*g; col*=.8+.4*b.a;
-        col*=1.-uWet*.35; diffuseColor.rgb=col; }`,
+        col*=1.-uWet*.35; diffuseColor.rgb=col; }`),
       rough: 'roughnessFactor=mix(1.,.72,uWet);',
       normal: `{ float dn=length(vWP-cameraPosition); vec4 q=texture2D(tNorm,vWP.xz*.19)-.5, q2=texture2D(tNorm,vWP.xz*.021)-.5; vec2 o=q.xy*.9*(1.-smoothstep(30.,150.,dn))+q2.zw*.5*(1.-.75*smoothstep(150.,900.,dn));
         normal=normalize(normal+mat3(viewMatrix)*vec3(o.x,0.,o.y)); vec3 rg=gRG-vWN*dot(gRG,vWN); normal=normalize(normal-mat3(viewMatrix)*rg*gRock*(1.-.35*smoothstep(1500.,5000.,dn))); }`,

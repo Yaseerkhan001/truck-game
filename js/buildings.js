@@ -22,17 +22,20 @@ const SHOPS = ['Sri Medicals', 'New Tyre Works', 'Mobile Point', 'Chai Corner', 
 export class Buildings {
   constructor(map, path, terrain, road, sites) { Object.assign(this, { map, path, terrain, road, sites }); this.boxes = []; this.overs = []; this.glow = []; this.night = []; this.zones = {}; }
   // Solid boxes stand on the ground up to world height y1. Overheads (roofs, panels) stop cameras but not wheels
-  solid(x, z, yaw, hw, hd, y1 = 99, name = 'building') { this.boxes.push({ x, z, c: Math.cos(yaw), s: Math.sin(yaw), hw, hd, y1, name, r: Math.hypot(hw, hd) }); }
+  solid(x, z, yaw, hw, hd, y1 = 9999, name = 'building') { this.boxes.push({ x, z, c: Math.cos(yaw), s: Math.sin(yaw), hw, hd, y1, name, r: Math.hypot(hw, hd) }); }
   over(x, z, yaw, hw, hd, y0, y1, name = 'roof') { this.overs.push({ x, z, c: Math.cos(yaw), s: Math.sin(yaw), hw, hd, y0, y1, name, r: Math.hypot(hw, hd) }); }
   build(group) {
+    this.stuff();
+    for (const t of this.terrain.towns) this.town(group, t);
+    for (const s of this.sites) if (s.kind) this.yard(group, s); else if (s.fuel) this.dhaba(group, s);
+    this.water(group); this.hoardings(group);
+  }
+  stuff() {
     this.fac = WALLS.map((c, i) => facade(c, 60 + i)); this.night.push(...this.fac);
     this.conc = std(0xa39a8a, .95); this.dark = std(0x24211e, .7); this.steel = std(0x8b9094, .45, .7); this.red = std(0x9e2b20, .7); this.wood = std(0x6b4a2e, .9); this.tank = std(0x17191a, .5); this.brick = std(0x9a4a2f, .95);
     this.shut = std(0x587a86, .55, .4, { map: canvasTex(64, 128, (c, w, h) => { c.fillStyle = '#ddd'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) { c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, y, w, 2); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(0, y + 3, w, 2); } }) });
     this.tin = std(0x9aa3a6, .5, .5, { map: canvasTex(128, 128, (c, w, h) => { for (let x = 0; x < w; x++) { const v = 170 + Math.sin(x / w * Math.PI * 16) * 60; c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(x, 0, 1, h); } const r = rng(8); for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(130,66,30,${r() * .3})`; c.fillRect(r() * w, r() * h, 3 + r() * 16, 8 + r() * 40); } }) });
     this.warm = std(0xfff2d2, .5, 0, { emissive: 0xffc678, emissiveIntensity: 0 }); this.night.push(this.warm);
-    for (const t of this.terrain.towns) this.town(group, t);
-    for (const s of this.sites) if (s.kind) this.yard(group, s); else if (s.fuel) this.dhaba(group, s);
-    this.water(group); this.hoardings(group);
   }
   shopSign(txt, i) { const hue = ['#b3201f', '#0d4f8c', '#d79a12', '#0b6b45', '#6d2272', '#e7e1d2'][i % 6], fg = i % 6 === 5 || i % 6 === 2 ? '#7c1313' : '#fff6d8'; const m = signTex(512, 96, (c, w, h) => { c.fillStyle = hue; c.fillRect(0, 0, w, h); c.strokeStyle = fg; c.lineWidth = 4; c.strokeRect(7, 7, w - 14, h - 14); c.fillStyle = fg; c.font = 'bold 58px "Barlow Condensed",sans-serif'; c.textAlign = 'center'; c.fillText(txt, w / 2, 68); }); m.emissiveMap = m.map; m.emissive = new THREE.Color(0xffffff); m.emissiveIntensity = 0; this.night.push(m); return m; }
   house(b, x, y, z, yaw, w, d, fl, k, r) { // front faces local +z
@@ -58,7 +61,7 @@ export class Buildings {
     b.build(group);
   }
   temple(b, t) { // generic stepped tower beside the square
-    const P = this.path, p = P.at(t.s - 2, 24), a = Math.atan2(p.tx, p.tz) + Math.PI / 2, c = [std(0xe8d9b5), std(0xd98b3a), std(0x4d9a9a), std(0xc9546a), std(0xe3b33a, .35, .8)], y = p.y - .3; b.add(box(11, 5, 11), c[0], p.x, y - 1.5, p.z, 0, a); b.add(box(7, 4.4, 7), c[0], p.x, y + 3, p.z, 0, a);
+    const P = this.path, p = P.at(t.s - 2, t.lat ?? 24), a = Math.atan2(p.tx, p.tz) + Math.PI / 2, c = [std(0xe8d9b5), std(0xd98b3a), std(0x4d9a9a), std(0xc9546a), std(0xe3b33a, .35, .8)], y = p.y - .3; b.add(box(11, 5, 11), c[0], p.x, y - 1.5, p.z, 0, a); b.add(box(7, 4.4, 7), c[0], p.x, y + 3, p.z, 0, a);
     for (let i = 0; i < 7; i++) { const w = 7.6 - i * .92; b.add(box(w, .28, w), c[4], p.x, y + 5.3 + i * 1.25, p.z, 0, a); b.add(box(w - .55, 1, w - .55), c[1 + i % 3], p.x, y + 5.9 + i * 1.25, p.z, 0, a); for (let q = -2; q <= 2; q++) for (let f = 0; f < 4; f++) { const g = f * Math.PI / 2 + a, o = q * w * .19, e = w / 2 - .2; b.add(cyl(.18 * w / 6, .95, 6, .1), c[(q + i + 5) % 4], p.x + Math.cos(g) * o + Math.sin(g) * e, y + 5.95 + i * 1.25, p.z - Math.sin(g) * o + Math.cos(g) * e); } }
     b.add(new THREE.SphereGeometry(.95, 16, 10), c[4], p.x, y + 14.4, p.z); b.add(new THREE.ConeGeometry(.2, 1.4, 8), c[4], p.x, y + 15.8, p.z); this.solid(p.x, p.z, a, 5.6, 5.6, y + 1.2, 'temple'); this.over(p.x, p.z, a, 3.9, 3.9, y + 1, y + 9.5, 'temple'); this.over(p.x, p.z, a, 2.2, 2.2, y + 9.5, y + 16.5, 'temple');
   }
@@ -77,6 +80,8 @@ export class Buildings {
     // Loading bay in front of the shed, parallel to the road
     const bay = signTex(512, 128, (c, w, h) => { c.fillStyle = '#5b554c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#f0c52a'; c.lineWidth = 9; c.strokeRect(8, 8, w - 16, h - 16); c.fillStyle = '#f0c52a'; c.font = 'bold 60px sans-serif'; c.textAlign = 'center'; c.fillText('LOADING BAY', w / 2, 86); }); bay.polygonOffset = true; bay.polygonOffsetFactor = -1; bay.polygonOffsetUnits = -2;
     { const [x, z] = s.world(4, -4), g = new THREE.PlaneGeometry(22, 5.6).rotateX(-Math.PI / 2).rotateY(s.side < 0 ? Math.PI / 2 : -Math.PI / 2); b.add(g, bay, x, s.y + .03, z, 0, a0); s.bay = { x, z, y: s.y, a: 4, b: -4, yaw: a0 }; }
+    // Two docks to reverse to: a raised edge with rubber bumpers and a painted lane
+    const lane = this.laneMat ??= signTex(128, 512, (c, w, h) => { c.fillStyle = '#5b554c'; c.fillRect(0, 0, w, h); c.fillStyle = '#e9e4d4'; c.fillRect(4, 0, 6, h); c.fillRect(w - 10, 0, 6, h); for (let y = 30; y < h; y += 60) c.fillRect(w / 2 - 2, y, 4, 26); }); lane.polygonOffset = true; lane.polygonOffsetFactor = -1; lane.polygonOffsetUnits = -2; s.docks = [-1, -2].map((i, k) => { const a = i * L * .19, e = f - 1.07; put(box(1.0, 1.18, 4.6), this.conc, a, .59, f - .5); block(a, f - .535, 2.3, .535, 1.2, 'dock'); for (const q of [-1.1, 1.1]) put(box(.14, .5, .3), this.rubber ??= std(0x141414, .9), a + q, .95, f - 1.0); for (const q of [-2.1, 2.1]) put(box(.16, .55, .16), this.warnY ??= std(0xe2b01a, .6), a + q, 1.4, f - .4); const [lx, lz] = s.world(a, f - 9.2); b.add(new THREE.PlaneGeometry(3.5, 16).rotateX(-Math.PI / 2), lane, lx, s.y + .032, lz, 0, Math.atan2(s.nx, s.nz)); const [nx, nz] = s.world(a, f - .08); b.add(new THREE.PlaneGeometry(1.1, 1.1), signTex(128, 128, (c, w) => { c.fillStyle = '#f0c52a'; c.fillRect(0, 0, w, w); c.fillStyle = '#1a1a1a'; c.font = 'bold 110px sans-serif'; c.textAlign = 'center'; c.fillText(k + 1, w / 2, 102); }), nx, s.y + 5.2, nz, 0, a0 + (s.side < 0 ? -Math.PI / 2 : Math.PI / 2)); return { a, b: e, y: s.y, yaw: Math.atan2(-s.nx, -s.nz) }; }); s.dock = s.docks[0];
     b.build(group);
   }
   dhaba(group, s) {
@@ -84,9 +89,9 @@ export class Buildings {
     // Fuel canopy on the near half (towards arriving traffic)
     const A = -26, can = std(0xf2efe6, .5), blue = std(0x1d5fa8, .5); put(box(13, .9, 20), can, A, 6, -6); put(box(13.1, .3, 20.1), blue, A, 6.1, -6); for (const [x, y] of [[-8, -10], [8, -10], [-8, -2], [8, -2]]) { put(box(.4, 6, .4), can, A + x, 3, y); block(A + x, y, .3, .3, 6, 'pillar'); } { const [x, z] = s.world(A, -6); this.over(x, z, a0, 6.6, 10.1, s.y + 5.45, s.y + 6.5, 'canopy'); } for (let i = -1; i <= 1; i += 2) for (const y of [-10, -2]) { put(rbox(.7, 1.7, 1, .08), i > 0 ? this.red : blue, A + i * 4, 1, y); put(box(1.3, .2, 2.4), this.conc, A + i * 4, .1, y); block(A + i * 4, y, 1.1, .6, 1.9, 'pump'); } for (const x of [-5, 5]) put(box(8, .06, .5), this.warm, A + x, 5.52, -6);
     const [lx, lz] = s.world(A, -6); this.road.lamps.push([lx, s.y + 5.4, lz, 1]); s.pump = { x: lx, z: lz };
-    { const [x, z] = s.world(A, -12.6); b.add(new THREE.PlaneGeometry(9, .8), this.shopSign('Ghat Fuels', 1), x, s.y + 6, z, 0, a0 + face); }
+    { const [x, z] = s.world(A, -12.6); b.add(new THREE.PlaneGeometry(9, .8), this.shopSign(s.pumps ?? 'Ghat Fuels', 1), x, s.y + 6, z, 0, a0 + face); }
     // Dhaba: open front, tin roof, tables and charpais, string lights
-    const X = 24; put(box(8, 3.4, 26), this.fac[6], X, 1.7, D - 5); block(X, D - 5, 13, 4, 3.6); { const [x, z] = s.world(X, D - 8.4); this.over(x, z, a0, 7.6, 14, s.y + 3.8, s.y + 4.1, 'tin roof'); } put(box(15, .12, 28), this.tin, X, 3.9, D - 8.4); for (let i = 0; i < 6; i++) { put(cyl(.09, 3.9, 8), this.wood, X - 13 + i * 5.2, 1.95, D - 15.4); } { const [x, z] = s.world(X, D - 15.9); b.add(new THREE.PlaneGeometry(15, 2.1), this.shopSign('Ghat View Dhaba', 0), x, s.y + 5, z, 0, a0 + face); }
+    const X = 24; put(box(8, 3.4, 26), this.fac[6], X, 1.7, D - 5); block(X, D - 5, 13, 4, 3.6); { const [x, z] = s.world(X, D - 8.4); this.over(x, z, a0, 7.6, 14, s.y + 3.8, s.y + 4.1, 'tin roof'); } put(box(15, .12, 28), this.tin, X, 3.9, D - 8.4); for (let i = 0; i < 6; i++) { put(cyl(.09, 3.9, 8), this.wood, X - 13 + i * 5.2, 1.95, D - 15.4); } { const [x, z] = s.world(X, D - 15.9); b.add(new THREE.PlaneGeometry(15, 2.1), this.shopSign(s.name ?? 'Ghat View Dhaba', 0), x, s.y + 5, z, 0, a0 + face); }
     for (let i = 0; i < 8; i++) { const a = X - 11 + (i % 4) * 7, d = D - 12.6 - (i > 3 ? 7 : 0); put(box(1, .08, 1.9), this.wood, a, .5, d); for (const [p, q] of [[-.85, -.42], [.85, -.42], [.85, .42], [-.85, .42]]) put(cyl(.045, .5, 6), this.wood, a + p, .25, d + q); if (i < 4) { put(box(.9, .06, .9), this.shut, a + 2.4, .75, d); put(cyl(.05, .75, 6), this.steel, a + 2.4, .37, d); } }
     for (let q = 0; q < 3; q++) for (let i = 0; i <= 22; i++) { const u = i / 22; put(new THREE.IcosahedronGeometry(.07, 0), this.warm, X - 13 + u * 26, 4.6 - 4 * .7 * u * (1 - u), D - 16 - q * 4); } for (const o of [-13, 13]) put(cyl(.06, 4.8, 6), this.wood, X + o, 2.4, D - 24);
     const [gx, gz] = s.world(X, D - 14); this.road.lamps.push([gx, s.y + 3.7, gz, 1]);
@@ -100,7 +105,7 @@ export class Buildings {
   }
   water(group) {
     const m = patchMaterial(new THREE.MeshStandardMaterial({ color: 0x1b2a22, roughness: .09, metalness: .1 }), { key: 'water', color: '', normal: '{ vec2 a=(texture2D(tNorm,vWP.xz*.045+uTime*vec2(.006,.004)).xy-.5)+(texture2D(tNorm,vWP.xz*.017-uTime*vec2(.003,.005)).zw-.5); normal=normalize(normal+mat3(viewMatrix)*vec3(a.x,0.,a.y)*(.35+uRain*.5)); }' });
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(3400, 2600).rotateX(-Math.PI / 2), m); w.position.set(900, 1, 300); w.receiveShadow = true; group.add(w);
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(...(this.map.water?.size ?? [3400, 2600])).rotateX(-Math.PI / 2), m); w.position.set(...(this.map.water?.at ?? [900, 1, 300])); w.receiveShadow = true; group.add(w);
   }
   setNight(n) { for (const m of this.fac) m.emissiveIntensity = n * 1.1; for (const m of this.night) if (!this.fac.includes(m)) m.emissiveIntensity = n * (m === this.warm ? 5 : .75); this.road.lampM.emissiveIntensity = n * 9; }
 }

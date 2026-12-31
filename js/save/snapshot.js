@@ -1,0 +1,11 @@
+// The truck, its trailer and the load at one moment, as plain numbers, and back again.
+const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]])), BASE = ['fuel', 'odo', 'trip', 'tripT', 'litres', 'burned', 'l100', 'use', 'cargo', 'cargoH', 'cargoDamage', 'park', 'retard', 'diff', 'liftOn', 'ebrake', 'trailerOn', 'oil', 'volt'], BOX = ['i', 'dir', 'neutral', 'mode'], LOAD = ['tight', 'sx', 'sy', 'hurt', 'warm', 'temp', 'unit'];
+export function take(t, link, work) {
+  const p = t.dropped, b = t.b; return { x: b.x, z: b.z, yaw: b.yaw, tyaw: b.tyaw, v: Math.round(t.v * 100) / 100, rolled: !!t.rolled, on: t.engine, ...pick(t, BASE), box: pick(t.box, BOX), temp: t.eng.temp, air: [...t.brk.tank], hot: t.dyn.w.map(w => Math.round(w.temp)), hook: { ...t.hook }, load: pick(t.freight, LOAD), dmg: t.dmg.save(), drop: p ? { ...pick(p, ['x', 'z', 'y', 'yaw', 'pitch', 'roll', 'travel', 'ang', 'Y']) } : null, link: { queue: [...link.queue], k: link.k, undo: !!link.undo, open: !!link.open }, work: { ...pick(work, ['stage', 'k', 'share', 'open']), result: work.result ? { grade: work.result.grade, score: work.result.score } : null } };
+}
+// The trailer type and the goods are set before this. Bodies first, then hitch, load, controls
+export function put(S, t, link, work, job, world) {
+  link.clear(); t.reset(S.x, S.z, S.yaw); Object.assign(t, pick(S, BASE)); t.cruise = 0; t.dmg.load(S.dmg); t.load_(true); t.dyn.place(S.x, S.z, S.yaw, world, S.rolled ? S.yaw : S.tyaw); t.pose(1); t.a = t.copy(t.b); t.present(1); if (!t.trailerOn && S.drop) { link.stand({ ...structuredClone(S.drop), T: t.T }); } Object.assign(t.hook, S.hook); Object.assign(link, { queue: [...S.link.queue], k: S.link.k, undo: S.link.undo, open: S.link.open });
+  Object.assign(t.freight, pick(S.load, LOAD)); Object.assign(t.box, S.box); t.box.phase = 0; t.eng.temp = S.temp; if (Array.isArray(S.air)) t.brk.tank = [...S.air]; S.hot?.forEach((h, i) => { if (t.dyn.w[i]) t.dyn.w[i].temp = h; }); if (!S.on) t.eng.stop(); if (!S.rolled && Math.abs(S.v) > 1 && !S.park) t.v = S.v;
+  if (!job.free && S.work.stage !== 'none') { work.begin(job); Object.assign(work, S.work); t.cargo = S.cargo; Object.assign(t.freight, pick(S.load, LOAD)); } else work.stop(); t.load_(true);
+}

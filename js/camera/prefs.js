@@ -29,6 +29,7 @@ export const SHARED = {
   camTime: num('Camera transition time', .1, 2, .05, .6, 's'),
   camInstant: flag('Instant camera switching', 0),
   cabOnly: flag('Cabin camera only', 0, 'Outside views are switched off'),
+  wear: pick('Wear and damage', 'real', [['off', 'Off'], ['easy', 'Reduced'], ['real', 'Realistic']], 'How fast parts wear and how much knocks break'),
   // Chase camera
   chaseStiff: num('Camera stiffness', .3, 2, .05, 1, '×', 'Lower is smoother, higher follows tighter'),
   chaseAuto: flag('Line up behind the truck again', 1, 'Off keeps the angle you turned to'),
@@ -37,6 +38,29 @@ export const SHARED = {
   // Speed
   fovSpeed: num('Wider view at speed', 0, 1, .05, .4),
   blur: num('Motion blur', 0, 1, .05, 0),
+  // Weather
+  flashLow: flag('Softer lightning', 0, 'No bright flashes in thunderstorms'),
+  wipeEvery: num('Wiper pause', 2, 15, 1, 5, 's', 'Time between two wipes on the intermittent setting'),
+  // Picture. 'As chosen' follows the graphics level in the main menu
+  gfxScale: num('Sharpness of the picture', .5, 1.5, .05, 1, '×', 'Render scale. Lower is faster'),
+  gfxShadow: pick('Shadows', 'auto', [['auto', 'As chosen'], ['0', 'Low'], ['1', 'Medium'], ['2', 'High']]),
+  gfxFar: pick('Shadows in the distance', 'auto', [['auto', 'As chosen'], ['0', 'Off'], ['1', 'On']]),
+  gfxAO: pick('Shade in corners', 'auto', [['auto', 'As chosen'], ['0', 'Off'], ['1', 'On']]),
+  gfxRefl: pick('Reflections on wet roads', 'auto', [['auto', 'As chosen'], ['0', 'Off'], ['1', 'On']]),
+  gfxVeg: pick('Grass and near trees', 'auto', [['auto', 'As chosen'], ['0', 'Low'], ['1', 'Full']]),
+  gfxCars: num('Traffic', 0, 1.5, .1, 1, '×', 'Number of vehicles around you'),
+  gfxBloom: num('Glow of lights', 0, 2, .1, 1, '×'),
+  gfxSharp: num('Sharpening', 0, 1, .05, .3),
+  gfxCap: pick('Frame limit', '0', [['0', 'Screen rate'], ['60', '60'], ['40', '40'], ['30', '30']], 'The browser always waits for the screen, so there is no tearing'),
+  // Sound levels
+  sndMaster: num('Overall volume', 0, 1, .05, .8),
+  sndEngine: num('Engine and gearbox', 0, 1.5, .05, 1, '×'),
+  sndRoad: num('Tyres and road', 0, 1.5, .05, 1, '×'),
+  sndTraffic: num('Traffic and horns', 0, 1.5, .05, 1, '×'),
+  sndWorld: num('Towns, birds and water', 0, 1.5, .05, 1, '×'),
+  sndWeather: num('Wind, rain and thunder', 0, 1.5, .05, 1, '×'),
+  sndCab: num('Inside the cab', 0, 1.5, .05, 1, '×', 'Wipers, relays, rain on the roof, ventilation'),
+  sndUi: num('Messages and buttons', 0, 1.5, .05, 1, '×'),
   // Mirrors
   mirQ: pick('Mirror quality', 'auto', [['auto', 'Automatic'], ['0', 'Low'], ['1', 'Medium'], ['2', 'High'], ['3', 'Ultra']]),
   mirHud: flag('Mirrors on the screen', 0, 'Shows both mirrors at the edges of the picture'),
@@ -48,8 +72,10 @@ export const SHARED = {
   parkAngle: flag('Trailer angle picture', 1),
   parkDist: flag('Distance sensors', 1),
   parkBeep: flag('Distance beeps', 1),
+  loading: pick('Loading and unloading', 'full', [['full', 'Load, check the ties, unload'], ['quick', 'Quick']]),
+  hookMan: flag('Couple the trailer step by step', 0, 'Legs, cables and lock are one key press each'),
   // Screen
-  hud: pick('Information on the screen', 'full', [['full', 'Full'], ['min', 'Only messages'], ['off', 'None']]),
+  hud: pick('Information on the screen', 'full', [['full', 'Everything'], ['nav', 'Map and task'], ['dash', 'Speed and gear'], ['min', 'Only messages'], ['off', 'None']]),
 };
 
 export const TRUCK = {
@@ -77,11 +103,11 @@ const fill = (D, o = {}) => { const r = {}; for (const k in D) r[k] = k in o ? c
 // Driving experience presets. They set the same switches the player can change one by one, never anything hidden.
 export const PRESETS = {
   casual: { name: 'Casual', text: 'Automatic gearbox, strong steering help, parking aids, mirrors on the screen and a calm camera.', level: 'easy', mode: 'auto', ctl: { help: 1, back: 1.15 },
-    view: { headOn: 1, headAmt: .5, headBrake: .6, headTurn: .6, headVib: .5, horizon: .6, lookAuto: 1, mirHud: 1, hud: 'full', parkCam: 1, parkLines: 1, parkDyn: 1, parkAngle: 1, parkDist: 1, parkBeep: 1 } },
+    view: { wear: 'easy', headOn: 1, headAmt: .5, headBrake: .6, headTurn: .6, headVib: .5, horizon: .6, lookAuto: 1, mirHud: 1, hud: 'full', parkCam: 1, parkLines: 1, parkDyn: 1, parkAngle: 1, parkDist: 1, parkBeep: 1, loading: 'quick', hookMan: 0 } },
   real: { name: 'Realistic', text: 'Physical cabin and head movement, working mirrors, little steering help and any gearbox.', level: 'normal', mode: null, ctl: { help: .6, back: 1 },
-    view: { headOn: 1, headAmt: 1, headBrake: 1, headTurn: 1, headVib: 1, horizon: .3, lookAuto: 1, mirHud: 0, hud: 'full', parkCam: 1, parkLines: 1, parkDyn: 1, parkAngle: 0, parkDist: 1, parkBeep: 1 } },
+    view: { wear: 'real', headOn: 1, headAmt: 1, headBrake: 1, headTurn: 1, headVib: 1, horizon: .3, lookAuto: 1, mirHud: 0, hud: 'full', parkCam: 1, parkLines: 1, parkDyn: 1, parkAngle: 0, parkDist: 1, parkBeep: 1, loading: 'full', hookMan: 0 } },
   hard: { name: 'Hardcore simulation', text: 'Manual gearbox with clutch, no driving aids, no parking lines, mirrors on the truck only.', level: 'expert', mode: 'manual', ctl: { help: 0, back: 1 },
-    view: { headOn: 1, headAmt: 1, headBrake: 1, headTurn: 1, headVib: 1, horizon: 0, lookAuto: 0, mirHud: 0, hud: 'min', parkCam: 0, parkLines: 0, parkDyn: 0, parkAngle: 0, parkDist: 0, parkBeep: 0 } },
+    view: { wear: 'real', headOn: 1, headAmt: 1, headBrake: 1, headTurn: 1, headVib: 1, horizon: 0, lookAuto: 0, mirHud: 0, hud: 'min', parkCam: 0, parkLines: 0, parkDyn: 0, parkAngle: 0, parkDist: 0, parkBeep: 0, loading: 'full', hookMan: 1 } },
 };
 
 // Saved form: { all: {...}, trucks: { id: {...} }, cam: 'chase', at: { chase: {...} } }

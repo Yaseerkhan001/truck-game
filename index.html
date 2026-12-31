@@ -5,7 +5,7 @@
 <title>Ghat Raja: truck simulator</title>
 <meta name="claude:search" content="A 3D truck driving simulator set on Indian roads. Pick a load, drive a detailed high-roof V8 tractor unit or a hand-painted truck with its trailer over a ghat road with hairpins, through two towns, past a dhaba and over a river bridge. Has day and night, monsoon rain, traffic, a full cab interior with live gauges, working mirrors that show the real scene, ten cameras (driver, chase, hood, roof, bumper, wheel, trailer, cinematic, free, top-down), head movement from the physics, reversing camera and parking lines, a trailer you can uncouple and couple, left- or right-hand drive, a garage with chassis, paint and parts, and pay for each delivery. Truck physics cover axle loads, a turbo diesel, automatic, sequential and clutch gearboxes, air brakes with heat and fade, a retarder, tyre slip, a jointed trailer that can jackknife or roll over, and driver assists you can switch off. Plays with keyboard, mouse steering, gamepad, steering wheel or touch. Also known as a lorry game or driving game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Rozha+One&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+Devanagari:wght@700&family=Noto+Sans+Kannada:wght@700&family=Rozha+One&display=swap">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 </head>
@@ -15,15 +15,24 @@
 <div id="load"><h1>Ghat Raja</h1><p id="loadt">Fetching the 3D engine</p><div class="bar"><i id="loadb"></i></div></div>
 
 <div id="fade"></div>
+<div id="home" hidden></div>
+<div id="pause" role="dialog" aria-label="Paused" hidden></div>
+<div id="convoy" role="dialog" aria-label="Convoy" hidden></div><div id="tags" aria-hidden="true"></div><div id="cvbar" role="status" hidden></div><form id="cvline" hidden><input maxlength="160" autocomplete="off" aria-label="Message to the convoy" placeholder="Message to the convoy"></form>
+<div id="saves" role="dialog" aria-label="Saved games" hidden></div>
+<div id="mapv" role="dialog" aria-label="World map" hidden></div>
+<div id="photo" role="dialog" aria-label="Photo mode" hidden></div>
+<section id="shop" aria-label="Workshop" hidden></section>
 <div id="hud" hidden>
   <div id="task"><b id="tcargo"></b><span id="tto"></span><span id="tinfo"></span></div>
   <div id="toast" role="status"></div>
+  <div id="hand" hidden aria-live="polite"></div>
   <div id="prompt"></div>
+  <div id="turn" hidden><i></i><b></b><span></span></div>
   <canvas id="gps" width="440" height="440" aria-label="Route map"></canvas>
   <canvas id="park" width="240" height="330" aria-label="Truck and trailer from above, with distances behind" hidden></canvas>
   <div id="clus" aria-label="Instrument cluster" hidden></div>
   <div id="steer" aria-hidden="true" hidden><i></i></div>
-  <div id="dash"><div id="limit">60</div><div id="speed"><b id="kmh">0</b><span>km/h</span></div><div id="side"><b id="gear">N</b><div class="m"><i id="fuelb"></i></div><small>Fuel</small><div class="m"><i id="dmgb"></i></div><small>Truck</small><small id="hudx"></small></div></div>
+  <div id="dash"><div id="limit">60</div><div id="speed"><b id="kmh">0</b><span>km/h</span></div><div id="side"><b id="gear">N</b><div class="m"><i id="fuelb"></i></div><small>Fuel</small><div class="m"><i id="dmgb"></i></div><small>Truck</small><div class="m"><i id="restb"></i></div><small>Rest</small><small id="hudx"></small></div></div>
   <canvas id="big" width="1000" height="1000" aria-label="Map of the whole road" hidden></canvas>
   <pre id="tele" hidden></pre>
   <div id="sw" hidden><div id="swb"></div><div id="swr"></div><button id="swx">Close</button></div>
@@ -32,22 +41,27 @@
 
 <div id="menu" hidden>
   <section>
-    <header><h1>Ghat Raja</h1><p id="purse"></p></header>
+    <header><div class="hb"><h1>Ghat Raja</h1><button id="oback" class="b q">Back</button></div><p id="purse"></p></header>
+    <nav id="tabs" role="tablist" aria-label="Office"></nav>
+    <div id="office" hidden></div>
+    <div id="drivep">
     <div id="bill" hidden></div>
     <h2 id="where"></h2>
     <div id="jobs"></div>
     <div class="tr"><label>Truck<select id="otruck"></select></label><p id="about"></p></div>
-    <details id="garage"><summary>Garage: change its parts</summary><div class="opts" id="slots"></div></details>
+    <button id="garage" class="b">Open the workshop</button>
     <div class="opts">
       <label>Map<select id="omap"></select></label>
-      <label>Time<select id="otime"><option value="6.6">Sunrise</option><option value="9.5" selected>Morning</option><option value="13">Midday</option><option value="17.35">Sunset</option><option value="21.5">Night</option></select></label>
-      <label>Weather<select id="oweather"><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="rain">Monsoon rain</option><option value="fog">Fog</option></select></label>
+      <label>Time<select id="otime"><option value="now" selected>Now</option><option value="6.6">Sunrise</option><option value="9.5">Morning</option><option value="13">Midday</option><option value="17.35">Sunset</option><option value="21.5">Night</option></select></label>
+      <label>Weather<select id="oweather"><option value="clear">Clear</option><option value="auto">Changing weather</option><option value="scattered">Scattered clouds</option><option value="cloudy">Overcast</option><option value="drizzle">Drizzle</option><option value="rain">Monsoon rain</option><option value="downpour">Heavy downpour</option><option value="storm">Thunderstorm</option><option value="mist">Morning mist</option><option value="fog">Dense fog</option><option value="windy">Strong wind</option><option value="dust">Dust storm</option><option value="snow">Snow</option></select></label>
       <label>Graphics<select id="oq"><option value="3">Ultra</option><option value="2">High</option><option value="1" selected>Medium</option><option value="0">Low</option></select></label>
     </div>
     <h2 id="omodeh">Driving experience</h2>
     <div class="seg" id="omode" role="group" aria-labelledby="omodeh"></div>
     <div class="go"><button id="start">Start driving</button><button id="resume" class="alt" hidden>Resume</button><button id="oset" class="lite">Settings</button><button id="ofull" class="lite">Full screen</button></div>
+    <div class="go2"><button id="osleep" class="b" hidden>Sleep eight hours</button><button id="ocancel" class="b q" hidden>Cancel this job</button></div>
     <details><summary>Controls</summary><dl id="keys"></dl></details>
+    </div>
   </section>
 </div>
 <div id="set" role="dialog" aria-label="Settings" hidden></div>

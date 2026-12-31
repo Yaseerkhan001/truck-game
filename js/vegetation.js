@@ -4,8 +4,8 @@ import { rng, fbm, canvasTex, U, clamp } from './util.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const soft = (mat, sway) => { // light foliage from its outward normal, never flipped, and sway it
-  mat.onBeforeCompile = s => { s.uniforms.uTime = U.uTime;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph=instanceMatrix[3].x*.7+instanceMatrix[3].z*.3;transformed.xz+=vec2(sin(uTime*1.3+ph+position.y*.4),cos(uTime*1.1+ph))*${sway}*max(position.y,0.)*max(position.y,0.);\n#endif`);
+  mat.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.uniforms.uWind = U.uWind;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;uniform vec2 uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph=instanceMatrix[3].x*.7+instanceMatrix[3].z*.3;transformed.xz+=vec2(sin(uTime*1.3+ph+position.y*.4),cos(uTime*1.1+ph))*${sway}*(.7+min(length(uWind),18.)*.11)*max(position.y,0.)*max(position.y,0.);\n#endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;'); };
   mat.customProgramCacheKey = () => 'soft' + sway; return mat;
 };
@@ -95,12 +95,17 @@ export class Vegetation {
     for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { const k = i + ',' + j; if (this.tiles.has(k) || (made > 2 && this.warm)) continue; made++; this.tiles.set(k, { i, j, m: this.fillTile(i, j) }); }
     this.warm = true;
   }
+  // Simple crowns that only cast shadows, for trees that are drawn flat
+  shade(on) {
+    const G = this.blob ??= new THREE.IcosahedronGeometry(1, 1), m = this.blobM ??= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); for (const c of this.chunks) { if (!on) { if (c.shade) c.shade.visible = false; continue; } if (!c.list.length || c.on) { if (c.shade) c.shade.visible = false; continue; }
+      if (!c.shade) { const q = c.shade = new THREE.InstancedMesh(G, m, c.list.length), M = new THREE.Matrix4(); c.list.forEach((t, i) => { const [h, w] = CROWN[t[3]]; M.makeScale(w * t[4] * .92, h * t[4] * .42, w * t[4] * .92).setPosition(t[0], t[1] + h * t[4] * .98, t[2]); q.setMatrixAt(i, M); }); q.castShadow = true; this.group.add(q); } c.shade.visible = true; }
+  }
   // For small pictures such as the mirrors: full trees only within r metres, flat ones beyond. fine() puts everything back
   coarse(p, r) { const L = this.swap ??= []; for (const c of this.chunks) if (c.on && c.near && Math.hypot(c.c.x - p.x, c.c.z - p.z) > r) { c.near.visible = false; c.far.visible = true; L.push(c); } }
   fine() { for (const c of this.swap ?? []) { c.near.visible = true; c.far.visible = false; } if (this.swap) this.swap.length = 0; }
   fillTile(i, j) {
     const S = this.TS, m = this.pool.pop() ?? (() => { const q = new THREE.InstancedMesh(this.grassG, this.grassM, this.per); q.receiveShadow = true; this.group.add(q); return q; })(), r = rng(i * 7349 + j * 911), T = this.t, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Z = new THREE.Vector3(), C = new THREE.Color(); let n = 0;
-    for (let q = 0; q < this.per; q++) { const x = (i + r()) * S, z = (j + r()) * S, top = T.top?.(x, z) ?? null, a = top === null ? T.path.nearest(x, z, 32) : null; if (a && Math.abs(a.d) < (T.verge(a.s) > 20 ? 14 : 6.3)) continue; if (T.sites.some(s => s.dist(x, z) < .6)) continue; const y = top ?? T.height(x, z); if (y < 1.2 || T.field(x, z).on || T.slope(x, z) > .72) continue; const s = .6 + r() * .9; m.setMatrixAt(n, M.compose(V.set(x, y - .03, z), Q.setFromEuler(E.set(0, r() * 6.28, 0)), Z.set(s, s * (.6 + r() * .7), s))); m.setColorAt(n++, C.setHSL(.16 + r() * .08, .35, .55 + r() * .3)); }
+    for (let q = 0; q < this.per; q++) { const x = (i + r()) * S, z = (j + r()) * S, top = T.top?.(x, z) ?? null; if (T.bare?.(x, z)) continue; const a = top === null && T.path ? T.path.nearest(x, z, 32) : null; if (a && Math.abs(a.d) < (T.verge(a.s) > 20 ? 14 : 6.3)) continue; if (!T.bare && T.sites.some(s => s.dist(x, z) < .6)) continue; const y = top ?? T.height(x, z); if (y < 1.2 || T.field(x, z).on || T.slope(x, z) > .72) continue; const s = .6 + r() * .9; m.setMatrixAt(n, M.compose(V.set(x, y - .03, z), Q.setFromEuler(E.set(0, r() * 6.28, 0)), Z.set(s, s * (.6 + r() * .7), s))); m.setColorAt(n++, C.setHSL(.16 + r() * .08, .35, .55 + r() * .3)); }
     m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); return m;
   }
 }

@@ -2,7 +2,7 @@
 import { RPM, clamp, ease, lerp, smooth, table } from './maths.js';
 
 export class Engine {
-  constructor() { this.temp = 62; this.air = 30; this.health = 0; this.derate = 1; this.reset(); }
+  constructor() { this.temp = 62; this.air = 30; this.power = 1; this.cool = 1; this.derate = 1; this.reset(); }
   // Warm start: running at idle
   reset() { this.state = 'run'; this.crank = 0; this.up = true; this.young = 0; this.w = 63; this.boost = 0; this.fuel = 0; this.int = .1; this.load = 0; this.torque = 0; this.brakeOn = 0; this.stalled = false; this.rate = 0; this.kW = 0; this.lim = 0; }
   get rpm() { return this.w * RPM; }
@@ -10,7 +10,7 @@ export class Engine {
   start(ok = true) { if (this.state === 'off') { this.state = 'crank'; this.crank = 0; this.ok = ok; this.stalled = false; } }
   stop() { this.state = 'off'; this.fuel = 0; }
   // Best torque available at this speed with the present boost
-  avail(E, rpm, boost = 1) { return E.full(rpm) * (E.na + (1 - E.na) * boost) * (1 - .6 * this.health) * this.derate; }
+  avail(E, rpm, boost = 1) { return E.full(rpm) * (E.na + (1 - E.na) * boost) * this.power * this.derate; }
   // ask: 0 to 1 pedal after the assists. hold: rpm the gearbox wants during a shift. Returns net crankshaft torque.
   step(dt, E, ask, { hold = 0, exhaust = 0, cut = 0, fuel = true, retard = 0, kmh = 0, open = false } = {}) {
     const rpm = this.rpm, idle = E.idle, fric = E.drag(rpm) * (1 + smooth(60, 10, this.temp) * .5), full = E.full(Math.max(rpm, 500)); let T = 0; this.derate = 1 - .45 * smooth(109, 118, this.temp);
@@ -29,7 +29,7 @@ export class Engine {
     return T;
   }
   // Heat from burning fuel and from the retarder against radiator, fan and air flow
-  heat(dt, E, kmh, outside, retardW) { const C = E.cool, run = this.running, q = this.rate * 42.8e6 * C.share + retardW * .85, open = smooth(80, 91, this.temp), fan = run ? smooth(94, 102, this.temp) * clamp(this.rpm / 1500, .35, 1) : 0; this.fan = fan; const ua = 28 + (1 - .6 * this.health) * open * (C.air * kmh / 3.6 + C.fan * fan + (run ? 260 : 60)); this.temp += dt * (q - ua * (this.temp - outside)) / C.cap; this.hot = this.temp > 105; if (this.temp > 117) this.health = Math.min(1, this.health + dt * .004); }
+  heat(dt, E, kmh, outside, retardW) { const C = E.cool, run = this.running, q = this.rate * 42.8e6 * C.share + retardW * .85, open = smooth(80, 91, this.temp), fan = run ? smooth(94, 102, this.temp) * clamp(this.rpm / 1500, .35, 1) : 0; this.fan = fan; const ua = 28 + this.cool * open * (C.air * kmh / 3.6 + C.fan * fan + (run ? 260 : 60)); this.temp += dt * (q - ua * (this.temp - outside)) / C.cap; this.hot = this.temp > 105; }
 }
 // Brake specific fuel use in g/kWh at a steady point, for checks and the telemetry screen
 export function bsfc(E, rpm, load) { const w = rpm / RPM, fr = E.drag(rpm), g = load * (E.full(rpm) + fr), net = g - fr - E.accessory; const eta = E.eff * (1 - .07 * smooth(1300, 2300, rpm) - .11 * smooth(.35, .02, load)); return net > 0 ? g / net / eta / 42.8e6 * 3.6e9 : Infinity; }

@@ -83,7 +83,7 @@ export class Batch {
   }
   both(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) { this.add(geo, mat, x, y, z, rx, ry, rz); return this.add(geo, mat, -x, y, z, rx, -ry, -rz); }
   build(group = new THREE.Group(), { cast = true, receive = true } = {}) {
-    for (const [mat, list] of this.map) { const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = cast && !mat.transparent; m.receiveShadow = receive; group.add(m); }
+    for (const [mat, list] of this.map) { const m = new THREE.Mesh(mergeGeometries(list), mat); { let at = 0; m.geometry.userData.parts = list.map(g => { g.computeBoundingSphere(); const n = g.attributes.position.count, p = [at, n, g.boundingSphere.radius]; at += n; return p; }); } m.castShadow = cast && !mat.transparent; m.receiveShadow = receive; group.add(m); }
     return group;
   }
 }

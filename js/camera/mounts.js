@@ -39,7 +39,7 @@ export class WheelCamera extends Look {
   list() {
     const c = this.c, rig = c.rig(), L = [], n = new Map(); for (const w of rig.wheels) { const a = w.userData.axle, z = a ? a.spec.z + (a.parent === rig.root ? 0 : 0) : w.position.z; L.push({ w, x: w.position.x, z, y: a ? a.position.y : w.position.y, steer: w.userData.steer, body: 'truck' }); }
     for (const w of L) n.set(w.z, 0); const zs = [...n.keys()].sort((a, b) => b - a), name = z => { const i = zs.indexOf(z), w = L.find(q => q.z === z); return w.steer && i === 0 ? 'Front' : zs.length === 2 ? 'Drive' : `Axle ${i + 1}`; }; for (const w of L) w.name = `${name(w.z)} wheel, ${w.x > 0 ? 'left' : 'right'}`;
-    if (c.trailer()) c.trailerWheels().forEach(w => L.push({ w, x: w.position.x, z: w.position.z, y: w.position.y, body: 'trailer', name: `Trailer ${w.position.z > -7.6 ? 'first' : 'second'} axle, ${w.position.x > 0 ? 'left' : 'right'}` })); return L.sort((a, b) => (a.body < b.body ? 1 : a.body > b.body ? -1 : b.z - a.z || a.x - b.x));
+    if (c.trailer()) c.trailerWheels().forEach(w => L.push({ w, x: w.position.x, z: w.position.z, y: w.position.y, body: 'trailer', name: `Trailer ${['first', 'second', 'third', 'fourth'][Math.max(0, c.truck.T.axles.indexOf(w.position.z))]} axle, ${w.position.x > 0 ? 'left' : 'right'}` })); return L.sort((a, b) => (a.body < b.body ? 1 : a.body > b.body ? -1 : b.z - a.z || a.x - b.x));
   }
   again() { this.i = (this.i + 1) % this.list().length; this.reset(); this.fresh = true; return this.list()[this.i].name; }
   get name() { const L = this.list(); return L[Math.min(this.i, L.length - 1)].name; }
@@ -56,7 +56,7 @@ export const VIEWS = {
 };
 export function viewPlace(c, id, pos, quat, yaw = 0, pitch = 0) {
   const rig = c.rig(), S1 = rig.spec, T = c.trailerRoot(), put = (node, x, y, z, ry, rx) => { node.matrixWorld.decompose(pos, QP, S); pos.set(x, y, z).applyMatrix4(node.matrixWorld); quat.copy(QP).multiply(Q.setFromEuler(E.set(rx + pitch, ry + yaw, 0))); };
-  if (id === 'rear') put(T, 0, 3.62, -9.80, 0, -.72); else if (id === 'left' || id === 'right') { const s = id === 'left' ? 1 : -1; put(T, s * 1.78, 2.75, 1.05, s * .10, -.20); } else if (id === 'cargo') put(T, 0, 5.35, 1.7, 0, -.34);
+  const D = c.truck.T; if (id === 'rear') put(T, 0, Math.min(3.62, D.height - .28), D.back - .20, 0, -.72); else if (id === 'left' || id === 'right') { const s = id === 'left' ? 1 : -1; put(T, s * (D.halfWidth + .53), 2.75, D.front + .12, s * .10, -.20); } else if (id === 'cargo') put(T, 0, Math.max(D.height, 3.6) + 1.45, D.front + .77, 0, -.34);
   else if (id === 'tail') put(rig.root, 0, 1.5, (S1.tail ?? -1.1) + .3, 0, -.62); else { const z = S1.mounts.fifth; put(rig.root, z[0], z[1], z[2], z[3], z[4]); }
 }
 export class TrailerCamera extends Look {
@@ -74,8 +74,8 @@ export class TrailerCamera extends Look {
 export class TopCamera extends Look {
   constructor(c) { super(c); this.id = 'top'; this.cy = spring(); this.cx = spring(); this.cz = spring(); this.h = spring(30); this.near = spring(.3); this.lim = [PI, -.75, .001]; this.stay = true; }
   update(dt, k, out) {
-    const f = this.ease(dt, k), c = this.c, t = c.truck, g = c.trailer(), [hx, hz] = t.hitch(), w = g ? 1 : 0, s = Math.sin(t.yaw), q = Math.cos(t.yaw), fx = t.x + s * (t.spec.wb + 1.5), fz = t.z + q * (t.spec.wb + 1.5), rx = g ? hx - Math.sin(t.tyaw) * 9.6 : t.x - s, rz = g ? hz - Math.cos(t.tyaw) * 9.6 : t.z - q, go = (S, v, r) => f ? snap(S, v) : follow(S, v, r, dt); const portrait = c.aspect() < 1, v = f ? 0 : t.v, lead = clamp(v * .3, -4, 5) + v * .25; // 2 / 8 of a second is how far this spring trails behind
-    const x = go(this.cx, (fx + rx) / 2 + s * lead, 8), z = go(this.cz, (fz + rz) / 2 + q * lead, 8), yaw = f ? snap(this.cy, t.yaw) : followAngle(this.cy, t.yaw, 5, dt), fov = c.prefs.truck(c.rig().id).topFov, h = go(this.h, (w ? 28 : 18) * (portrait ? 1.25 : 1) * (1 + .4 * ramp(20, 80, t.kmh)), 3) * this.sz.x * Math.tan(21 * DEG) / Math.tan(fov * DEG / 2), a = yaw + this.sy.x + this.qy.x, tl = -this.sp.x, y = t.y + Math.cos(tl) * h;
+    const f = this.ease(dt, k), c = this.c, t = c.truck, g = c.trailer(), [hx, hz] = t.hitch(), w = g ? 1 : 0, s = Math.sin(t.yaw), q = Math.cos(t.yaw), fx = t.x + s * (t.spec.wb + 1.5), fz = t.z + q * (t.spec.wb + 1.5), rx = g ? hx - Math.sin(t.tyaw) * -t.T.back : t.x - s, rz = g ? hz - Math.cos(t.tyaw) * -t.T.back : t.z - q, go = (S, v, r) => f ? snap(S, v) : follow(S, v, r, dt); const portrait = c.aspect() < 1, v = f ? 0 : t.v, lead = clamp(v * .3, -4, 5) + v * .25; // 2 / 8 of a second is how far this spring trails behind
+    const x = go(this.cx, (fx + rx) / 2 + s * lead, 8), z = go(this.cz, (fz + rz) / 2 + q * lead, 8), yaw = f ? snap(this.cy, t.yaw) : followAngle(this.cy, t.yaw, 5, dt), fov = c.prefs.truck(c.rig().id).topFov, h = go(this.h, (w ? 28 + Math.max(0, -t.T.back - 9.6) * 1.4 : 18) * (portrait ? 1.25 : 1) * (1 + .4 * ramp(20, 80, t.kmh)), 3) * this.sz.x * Math.tan(21 * DEG) / Math.tan(fov * DEG / 2), a = yaw + this.sy.x + this.qy.x, tl = -this.sp.x, y = t.y + Math.cos(tl) * h;
     out.pos.set(x - Math.sin(a) * Math.sin(tl) * h, y, z - Math.cos(a) * Math.sin(tl) * h); out.quat.setFromEuler(E.set(-PI / 2 + tl, a + PI, 0)); const roof = c.collide.ceiling(t.x, t.y + 3.2, t.z), r2 = g ? Math.min(roof, c.collide.ceiling((hx + rx) / 2, t.y + 3.2, (hz + rz) / 2)) : roof, cut = r2 < y ? y - Math.min(r2, t.y + 5) + .35 : .3; go(this.near, cut, 9); out.near = clamp(this.near.x, .3, h - 4.4); out.fov = fov; out.lines = true; return out;
   }
 }

@@ -10,7 +10,7 @@ import { Batch, box, cyl, rbox } from './geom.js';
 import { U, clamp, lerp } from './util.js';
 import { RoadWorks } from './roadworks.js';
 import { Tunnel } from './tunnel.js';
-import { SURFACES, mix } from './physics/surfaces.js';
+import { SURFACES, mix, AIR, paved } from './physics/surfaces.js';
 import { bumps } from './physics/maths.js';
 
 export class World {
@@ -36,13 +36,15 @@ export class World {
   addSolid(x, z, r, h) { this.put(x, z, r, { x, z, r, y1: h ? this.terrain.height(x, z) + h : 99 }); }
   remove(o) { for (const l of this.hash.values()) { const i = l.indexOf(o); if (i >= 0) l.splice(i, 1); } }
   wet() { return U.uWet.value; }
+  // What this place adds to the weather
+  climate(t) { const d = this.tunnel ? this.tunnel.damp(t.x, t.z) : 1; return { fog: 0, rain: 1, wind: d }; }
   ground(x, z) {
     const n = this.path.nearest(x, z, 30), t = this.terrain.height(x, z); if (n) { const a = Math.abs(n.d); if (a < HW + .9) return lerp(n.y - a * .012, Math.max(t, n.y - .4), clamp((a - HW) / .9, 0, 1)); }
     for (const s of this.sites) { const d = s.dist(x, z); if (d < 1.2) return lerp(s.y, t, d / 1.2); } return n && Math.abs(n.d) < 14 ? t : t + rockLift(x, z, 1 - 1 / Math.hypot(1, this.terrain.slope(x, z)));
   }
   // Everything a wheel needs to know: height gy, slope gx and gz, surface grip `surf`, and whether the ground is loose
   surface(x, z, w) {
-    const n = this.path.nearest(x, z, 30), wet = U.uWet.value * (this.tunnel ? this.tunnel.damp(x, z) : 1), S = this.force ? SURFACES[this.force] : null, set = (a, b, t) => S ? mix(w.surf, S, S, 0) : mix(w.surf, SURFACES[a], SURFACES[b], t); w.loose = 0; w.gx = w.gz = 0;
+    const n = this.path.nearest(x, z, 30), wet = U.uWet.value * (this.tunnel ? this.tunnel.damp(x, z) : 1), S = this.force ? SURFACES[this.force] : null, set = (a, b, t) => S ? mix(w.surf, S, S, 0) : (mix(w.surf, SURFACES[a], SURFACES[b], t), (AIR.aqua < 1 && b === 'wet' || AIR.white > .02) && paved(w.surf)); w.loose = 0; w.gx = w.gz = 0;
     if (n && Math.abs(n.d) < HW + .9) {
       const P = this.path, a = Math.abs(n.d), i = n.i, dx = x - P.x[i], dz = z - P.z[i], j = dx * n.tx + dz * n.tz >= 0 ? (i + 1) % P.N : i, k = (j + P.N - 1) % P.N; let g = (P.y[j] - P.y[k]) / P.step, y = n.y - a * .012; if (a < HW) { const q = this.works.along(n.s, this.wq ??= {}), e = clamp((4.7 - a) / .4, 0, 1); y += q.h * e + this.works.hole(x, z); g += q.g * e; const c = .012 * clamp(n.d * 4, -1, 1); w.gx = g * n.tx + c * n.tz; w.gz = g * n.tz - c * n.tx; if (a < 4.75) set('asphalt', 'wet', wet); else set('gravel', 'mud', wet * .3); }
       else { const t = this.terrain.height(x, z), f = clamp((a - HW) / .9, 0, 1); y = lerp(y, Math.max(t, n.y - .4), f); w.gx = g * n.tx; w.gz = g * n.tz; w.loose = a > HW + .2 ? 1 : 0; set('gravel', 'mud', wet * .5); }
@@ -51,6 +53,13 @@ export class World {
     for (const s of this.sites) { const d = s.dist(x, z); if (d < 1.2) { const t = this.terrain.height(x, z); w.gy = lerp(s.y, t, d / 1.2) + bumps(x * 1.7, z * 1.7) * .003; set(s.fuel || s.lane ? 'asphalt' : 'concrete', 'wet', wet); w.loose = d > .3 ? 1 : 0; return; } }
     const y = this.ground(x, z), e = .7; w.gx = (this.ground(x + e, z) - y) / e; w.gz = (this.ground(x, z + e) - y) / e; w.loose = 1; set('dirt', 'mud', clamp(wet * 1.3, 0, 1)); w.gy = y + bumps(x * 2.2, z * 2.2) * w.surf.rough + bumps(x * .5, z * .5) * w.surf.rough * 1.5;
   }
+  low(s, l) { return -Math.abs(l) * .012; }
+  tow(x, z, yaw) { const n = this.path.nearest(x, z, 400); if (!n) return null; const d = n.tx * Math.sin(yaw) + n.tz * Math.cos(yaw) < 0 ? -1 : 1, p = this.path.at(n.s, d * this.map.driveSide * 1.9); return { x: p.x, z: p.z, yaw: Math.atan2(p.tx * d, p.tz * d), s: n.s }; }
+  distance(a, b) { return Math.abs(this.path.delta(a.s, b.s)); }
+  // The road surface under a point as a plane, for reflections
+  plane(x, z) { const n = this.path.nearest(x, z, 40); if (!n || Math.abs(n.d) >= 7) return null; const q = this.path.at(n.s); return { x: q.x, y: q.y - .02, z: q.z, gx: q.tx * q.grade, gz: q.tz * q.grade }; }
+  stream(p, quality) { this.veg.update(p, quality); }
+  show(on) { this.group.visible = on; this.veg.group.visible = on; }
   lead(t) { return this.traffic?.ahead(t) ?? null; }
   isOff(x, z) { const n = this.path.nearest(x, z, 30); if (n && Math.abs(n.d) < HW + .2) return false; return !this.sites.some(s => s.dist(x, z) < .3); }
   push(x, z, r, low) { // low: a part of the truck that fits under the nose of a parked trailer

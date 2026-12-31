@@ -35,7 +35,7 @@ export class CameraCollision {
     const t = c.truck, S = c.rig().spec, L = this.own; L.length = 0; const add = (ox, oz, yaw, y, a, b, hw, y0, y1) => { const s = Math.sin(yaw), k = Math.cos(yaw), m = (a + b) / 2; L.push([ox + s * m, oz + k * m, k, s, hw, (a - b) / 2, y + y0, y + y1]); }, dz = S.dz ?? 0, z = S.cabin.shell;
     add(t.x, t.z, t.yaw, t.y, z[0] + dz, z[1] + dz, 1.32, .2, z[2]); add(t.x, t.z, t.yaw, t.y, z[1] + dz, (S.tail ?? -1.1) - .1, 1.28, .2, 1.45);
     const m = S.cabin.mirrors?.['1']; if (m) add(t.x, t.z, t.yaw, t.y, m[2] + dz + .3, m[2] + dz - .35, m[0] + .22, m[1] - .75, m[1] + .5); // mirrors
-    const g = c.trailer(); if (g) add(g.x, g.z, g.yaw, g.y, .98, -9.62, 1.36, .2, g.top ?? 4.15); return L;
+    const g = c.trailer(); if (g) add(g.x, g.z, g.yaw, g.y, t.T.front + .05, t.T.back - .02, t.T.halfWidth + .11, .2, g.top ?? 4.15); return L;
   }
   // Ball against the truck itself: how deep inside, 0 when clear
   inOwn(p, r) { let m = 0; for (const [x, z, c, s, hw, hd, y0, y1] of this.own) { const ex = p.x - x, ez = p.z - z, u = Math.abs(ex * c - ez * s), v = Math.abs(ex * s + ez * c), d = Math.min(hw + r - u, hd + r - v, p.y - y0 + r, y1 + r - p.y); if (d > m) m = d; } return m; }
@@ -51,7 +51,7 @@ export class CameraCollision {
         else if (o.r != null) { const top = o.y1 ?? 99, ex = p.x - o.x, ez = p.z - o.z, d = Math.hypot(ex, ez), R = o.r + r; if (d < R && d > 1e-3 && p.y < top + r) { p.x += ex / d * (R - d); p.z += ez / d * (R - d); moved = true; } }
       }
       for (const q of this.w.traffic?.list ?? []) { if (q.x == null || Math.abs(q.x - p.x) > 9 || Math.abs(q.z - p.z) > 9) continue; const s = Math.sin(q.yaw), c = Math.cos(q.yaw), ex = p.x - q.x, ez = p.z - q.z, u = ex * c - ez * s, v = ex * s + ez * c, du = q.d.wid / 2 + r - Math.abs(u), dv = q.d.len / 2 + r - Math.abs(v), up = q.y + q.d.hgt + r - p.y; if (du <= 0 || dv <= 0 || up <= 0) continue; const m = Math.min(du, dv, up); if (m === up) p.y += up; else { const a = m === du ? Math.sign(u) * du : 0, e = m === du ? 0 : Math.sign(v) * dv; p.x += a * c + e * s; p.z += -a * s + e * c; } moved = true; }
-      const n = this.w.path.nearest(p.x, p.z, 12); if (n && Math.abs(Math.abs(n.d) - 5.95) < .3 + r && this.w.road.railAt(n.s, Math.sign(n.d))) { const top = n.y + 1.15 + r; if (p.y < top) { p.y = top; moved = true; } }
+      const n = this.w.path.nearest(p.x, p.z, 12); if (n && Math.abs(Math.abs(n.d) - (n.road ? n.road.hw + .65 : 5.95)) < .3 + r && this.w.road.railAt(n.s, Math.sign(n.d))) { const top = n.y + 1.15 + r; if (p.y < top) { p.y = top; moved = true; } }
       const g = this.w.ground(p.x, p.z) + r; if (p.y < g) { p.y = g; moved = true; } hit ||= moved; if (!moved) break; }
     return hit;
   }

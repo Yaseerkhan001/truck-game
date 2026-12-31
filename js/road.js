@@ -22,7 +22,7 @@ export function asphaltMaterial() {
       else { col=mix(col*1.25,vec3(.17,.125,.09),smoothstep(.55,.8,b.g+(a.r-.5)*.25)*.5); }
       float g=mix(a.r,.5,smoothstep(20.,120.,dist)); col*=.55+.9*g;
       col=mix(col,vec3(.62,.6,.54)*(.8+.3*a.r),gPaint*.85);
-      gW=texture2D(tRough,p*.043); float rut=road?exp(-pow((abs(abs(x)-1.85)-.95)/.45,2.)):0.; gPud=smoothstep(.33,.55,(gW.g+rut*.16)*mix(.45,1.05,gWet))*smoothstep(.25,.8,gWet); col*=1.-gWet*.5; col*=1.-gPud*.35; diffuseColor.rgb=col; }`,
+      gW=texture2D(tRough,p*.043); float rut=road?exp(-pow((abs(abs(x)-1.85)-.95)/.45,2.)):0.; gPud=smoothstep(.33,.55,(gW.g+rut*(.16+uPool*.3))*mix(.45,1.05,gWet))*smoothstep(.25,.8,gWet); col*=1.-gWet*.5; col*=1.-gPud*.35; diffuseColor.rgb=col; }`,
     rough: '{ float wr=clamp(gW.r+(texture2D(tDetail,vWP.xz*.45).r-.5)*.25,.08,.8); roughnessFactor=mix(mix(.92,.5,gPaint*.3),wr,smoothstep(0.,.7,gWet)); roughnessFactor=mix(roughnessFactor,.035,gPud); }',
     normal: `{ float dn=length(vWP-cameraPosition); vec4 q=texture2D(tNorm,vWP.xz*.45)-.5; vec2 o=q.xy*1.1*(1.-smoothstep(12.,60.,dn))*(1.-gPud);
       if(uRain>.1&&gTun<.5){ vec2 cp=vWP.xz*3.5,id=floor(cp); vec4 r=texture2D(tRand,(id+.5)/64.); float t=fract(uTime*1.4+r.x); vec2 dd=fract(cp)-.5-(r.yz-.5)*.5; float l=length(dd); o+=normalize(dd+.001)*sin((l-t*.45)*48.)*smoothstep(.09,.0,abs(l-t*.45))*(1.-t)*uRain*.55*(1.-smoothstep(8.,30.,dn)); }

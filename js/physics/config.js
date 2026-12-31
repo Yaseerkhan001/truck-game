@@ -17,9 +17,8 @@ export const DEFAULTS = {
   air: { cutIn: 10.6, cutOut: 12.2, fill: .055, litres: [30, 30, 40] },
   fuel: { x: 1.9 }, limiter: 90,
 };
-// Semi-trailer shared by both trucks. Positions are metres behind the kingpin (negative = towards the rear).
-export const TRAILER = { len: 7.6, axles: [-7, -8.25], mass: 7000, massAt: -5.3, cog: 1.15, cargoAt: -5.15, cargoH: 2.05, inertia: { pitch: 3.1, roll: .92, yaw: 3.2 }, track: .93, halfWidth: 1.25, front: .93, back: -9.6, height: 3.9, cda: 1.7,
-  axle: { kind: 'air', bag: .20, bump: 12e3, rebound: 27e3, bar: 7.5e5, up: .09, down: .11, unsprung: 750, design: 42000, brake: 18500, spring: 11500 } };
+// Trailers have their own list. This name stays for the one the game started with
+export { HAUL as TRAILER } from '../trailers/defs.js';
 
 const over = (a, b) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && !Array.isArray(a[k]) ? over(a[k], b[k]) : b[k]; return o; };
 

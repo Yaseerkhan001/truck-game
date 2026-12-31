@@ -45,9 +45,9 @@ export class Post {
         vec4 q=uPV*w;vec2 d=q.w>.01?(vUv-(q.xy/q.w*.5+.5))*uAmt:vec2(0.);float l=length(d);d*=min(1.,.045/max(l,1e-6));if(l<.0012){gl_FragColor=texture2D(tS,vUv);return;}
         float j=ign(gl_FragCoord.xy)-.5;vec3 s=vec3(0.);for(int i=0;i<10;i++)s+=min(texture2D(tS,clamp(vUv+d*((float(i)+.5+j)/10.-.5),0.,1.)).rgb,vec3(20.));gl_FragColor=vec4(s/10.,1.);}`, this.mu); this.blur = 0; this.cut = true; this.bodies = []; this.lastPV = new THREE.Matrix4(); this.lastB = mats(2);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .16, .5, 1.5);
-    this.gu = { tS: { value: null }, uCold: { value: 0 }, uWarm: { value: 0 }, uGold: { value: 0 }, uDh: { value: new THREE.Vector3() }, uPhase: { value: 0 } };
-    this.qF = mk(`uniform sampler2D tS;uniform float uCold,uWarm,uGold,uPhase;uniform vec3 uDh;
-      void main(){vec3 c=texture2D(tS,vUv).rgb;vec3 v=vpos(vUv);float z=-v.z;vec3 w=(uCW*vec4(v,1.)).xyz;float dh=z>900.?0.:(1.-smoothstep(20.,64.,distance(w.xz,uDh.xz)))*uWarm;float cold=uCold*(1.-dh);
+    this.gu = { tS: { value: null }, uCold: { value: 0 }, uWarm: { value: 0 }, uGold: { value: 0 }, uDh: { value: new THREE.Vector3() }, uPhase: { value: 0 }, uSharp: { value: .3 } };
+    this.qF = mk(`uniform sampler2D tS;uniform float uCold,uWarm,uGold,uPhase;uniform vec3 uDh;uniform float uSharp;
+      void main(){vec3 c=texture2D(tS,vUv).rgb;if(uSharp>.01){vec3 a=texture2D(tS,vUv+vec2(uPx.x,0.)).rgb+texture2D(tS,vUv-vec2(uPx.x,0.)).rgb+texture2D(tS,vUv+vec2(0.,uPx.y)).rgb+texture2D(tS,vUv-vec2(0.,uPx.y)).rgb;vec3 d=c-a*.25;float m=max(max(c.r,c.g),c.b);c=max(c+clamp(d,-.12*m,.12*m)*uSharp*1.6,0.);}vec3 v=vpos(vUv);float z=-v.z;vec3 w=(uCW*vec4(v,1.)).xyz;float dh=z>900.?0.:(1.-smoothstep(20.,64.,distance(w.xz,uDh.xz)))*uWarm;float cold=uCold*(1.-dh);
         float l=dot(c,vec3(.2126,.7152,.0722));c=mix(c,mix(vec3(l),c,.78)*vec3(.72,.98,1.5),cold);c+=vec3(.0012,.0035,.0085)*cold;
         c=mix(c,c*vec3(1.42,1.03,.60)*1.12+vec3(.006,.0028,.0004)*uWarm,dh);c=mix(c,c*vec3(1.13,1.,.86),uGold*(1.-dh));
         gl_FragColor=vec4(c,1.);
@@ -62,7 +62,7 @@ export class Post {
   pass(q, out) { this.r.setRenderTarget(out); this.shared.uPx.value.set(1 / (out?.width ?? this.W), 1 / (out?.height ?? this.H)); q.render(this.r); }
   render(scene, cam, dt) {
     const r = this.r, S = this.shared; r.setRenderTarget(this.scene); r.render(scene, cam); S.uIP.value.copy(cam.projectionMatrixInverse); S.uCW.value.copy(cam.matrixWorld);
-    this.qAO.material.uniforms.uScale.value = cam.projectionMatrix.elements[5] * .5; this.pass(this.qAO, this.ao); this.qAB.material.uniforms.tA.value = this.ao.texture; this.pass(this.qAB, this.ao2);
+    if (this.noAO !== this.wasAO) { this.wasAO = this.noAO; this.qC.material.uniforms.uAO.value = this.noAO ? 0 : this.aoK ??= this.qC.material.uniforms.uAO.value; } if (!this.noAO) { this.qAO.material.uniforms.uScale.value = cam.projectionMatrix.elements[5] * .5; this.pass(this.qAO, this.ao); this.qAB.material.uniforms.tA.value = this.ao.texture; this.pass(this.qAB, this.ao2); }
     if (this.on.vol) { this.pass(this.qV, this.vol); const u = this.qVB.material.uniforms; u.tA.value = this.vol.texture; u.uDir.value.set(1, 0); this.pass(this.qVB, this.vol2); u.tA.value = this.vol2.texture; u.uDir.value.set(0, 1); this.pass(this.qVB, this.vol); this.cl = 0; } else if (!this.cl) { const c = r.getClearAlpha(); r.setRenderTarget(this.vol); r.setClearAlpha(0); r.clear(); r.setClearAlpha(c); this.cl = 1; }
     this.pass(this.qC, this.a); let cur = this.a; if (this.on.dof) { this.du.tS.value = cur.texture; this.pass(this.qD, this.dof); this.du.tB.value = this.dof.texture; this.pass(this.qDC, this.b); cur = this.b; }
     // The blur covers the time a film camera's shutter is open, so it does not depend on the frame rate

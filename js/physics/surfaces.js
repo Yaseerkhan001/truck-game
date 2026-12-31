@@ -13,5 +13,8 @@ export const SURFACES = {
 for (const s of Object.values(SURFACES)) { const C = 2 - 2 * Math.asin(s.slide) / Math.PI; s.C = C; s.B = Math.tan(Math.PI / (2 * C)); }
 // Blend two surfaces into `o`, for example dry and wet asphalt while the road is drying
 export function mix(o, a, b, t) { for (const k of ['mu', 'slide', 'kp', 'ap', 'crr', 'rough', 'C', 'B']) o[k] = a[k] + (b[k] - a[k]) * t; o.name = t > .5 ? b.name : a.name; return o; }
+// What the weather does to paved roads: standing water at speed, and snow
+export const AIR = { aqua: 1, white: 0 };
+export function paved(o) { if (AIR.white > .02) { const S = SURFACES.snow, t = Math.min(1, AIR.white * 1.6); for (const k of ['mu', 'slide', 'kp', 'ap', 'crr', 'rough', 'C', 'B']) o[k] += (S[k] - o[k]) * t; if (t > .5) o.name = S.name; } if (AIR.aqua < 1) { o.mu *= AIR.aqua; if (AIR.aqua < .85) o.name = 'Standing water'; } return o; }
 // Share of peak grip at combined slip r (r = 1 is the peak). Shaped like the Pacejka sine formula.
 export const curve = (s, r) => Math.sin(s.C * Math.atan(s.B * r));

@@ -1,5 +1,6 @@
 // 315/70 R22.5 tyres on 22.5 x 9.00 rims, hubs, disc brakes. Sizes in metres; axis is x, outer face is +x.
 import * as THREE from 'three';
+import { castAs } from '../../lod.js';
 import { Batch, lathe, cyl } from '../../geom.js';
 import { canvasTex, rng } from '../../util.js';
 import { pbr } from './materials.js';
@@ -27,12 +28,12 @@ let cache; function tyreGeos() {
 const dished = (g, f) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + f(Math.hypot(p.getX(i), p.getY(i)))); return crease(g.index ? g.toNonIndexed() : g, .6); };
 
 // Rim styles are swappable without touching the tyre or hub
-export const RIMS = { forged: 'Forged alloy, ten hole', spoke: 'Milled alloy, eight window', steel: 'Painted steel' };
+export const RIMS = { forged: 'Forged alloy, ten hole', spoke: 'Milled alloy, eight window', steel: 'Painted steel', chrome: 'Chromed, ten hole', black: 'Black, eight window' };
 function rim(b, m, style, dual, D) {
-  const metal = style === 'steel' ? m.steel : m.alu, X = Math.PI / 2; // disc face sits at x = f; duals are deep-dished, singles nearly flush
+  const metal = { steel: m.steel, chrome: m.chrome, black: m.black }[style] ?? m.alu, X = Math.PI / 2; // disc face sits at x = f; duals are deep-dished, singles nearly flush
   const barrel = dual ? [[.302, .128], [.297, .134], [.288, .131], [.283, .118], [.276, .10], [.272, .02], [.270, -.05]] : [[.302, .128], [.297, .134], [.288, .131], [.283, .118], [.278, .10], [.274, .06]];
   b.add(lathe(barrel, 64), metal).add(lathe([[.30, -.128], [.288, -.131], [.28, -.11], [.262, -.09], [.258, .02], [.272, .06]].reverse(), 48), m.black);
-  const face = dual ? -.045 : .052, win = style === 'spoke', n = style === 'forged' ? 10 : 8, dish = r => r > .2 ? (.277 - r) * -.12 : -.0092 + (r < .15 ? (.15 - r) * (dual ? -.15 : .5) : 0), hr = style === 'steel' ? .034 : .030;
+  const face = dual ? -.045 : .052, win = style === 'spoke' || style === 'black', n = style === 'forged' || style === 'chrome' ? 10 : 8, dish = r => r > .2 ? (.277 - r) * -.12 : -.0092 + (r < .15 ? (.15 - r) * (dual ? -.15 : .5) : 0), hr = style === 'steel' ? .034 : .030;
   // Web with real holes: each sector is meshed from its hole outwards, so the dished face shades cleanly
   { const pos = [], ix = [], N = 40, r0 = .188, r1 = .262, rc = .225, da = TAU / n, W2 = rc * da / 2, H2 = (r1 - r0) / 2, put = (x, y, a0, d) => { const r = rc + y, a = a0 + x / rc; pos.push(dish(r) + .01 - d, Math.cos(a) * r, Math.sin(a) * r); };
     for (let q = 0; q < n; q++) { const a0 = q * da + da / 2, base = pos.length / 3; for (let i = 0; i <= N; i++) { const t = i / N * TAU, c = Math.cos(t), s = Math.sin(t), sq = 1 / Math.max(Math.abs(c) / W2, Math.abs(s) / H2), ex = c * sq, ey = s * sq, k = win ? 1 / ((Math.abs(c) / (W2 * .70)) ** 5 + (Math.abs(s) / (H2 * .74)) ** 5) ** .2 : hr, hx = c * k, hy = s * k; for (const [f, d, g] of [[0, .034, 1], [0, .006, 1], [0, .0015, 1.05], [0, 0, 1.13], [.5, 0, 1.13], [1, 0, 1]]) put(f ? hx * 1.13 + (ex - hx * 1.13) * (f === 1 ? 1 : .5) : hx * g, f ? hy * 1.13 + (ey - hy * 1.13) * (f === 1 ? 1 : .5) : hy * g, a0, d); } for (let i = 0; i < N; i++) for (let k = 0; k < 5; k++) { const a = base + i * 6 + k, b2 = a + 1, c = a + 6, d = c + 1; ix.push(a, c, b2, b2, c, d); } }
@@ -52,7 +53,7 @@ export function makeWheels(m) {
     const d = -.12 - (dual ? .1 : 0); for (const e of [-.018, .018]) b.add(lathe([[.12, e - .006], [.215, e - .006], [.215, e + .006], [.12, e + .006]], 40), W.disc, d); for (let i = 0; i < 30; i++) b.add(rb(.026, .09, .006, .001, 1), W.disc, d, Math.cos(i / 30 * TAU) * .165, Math.sin(i / 30 * TAU) * .165, i / 30 * TAU);
     return geo[k] = b;
   };
-  return { tyre, wall, make(dual, drive, x, style) { const h = new THREE.Group(), s = new THREE.Group(); const src = build(dual, drive, style).proto ??= build(dual, drive, style).build(); s.add(src.clone()); const turn = new THREE.Group(); if (x < 0) turn.rotation.y = Math.PI; turn.add(s); h.add(turn); h.userData.spin = s; h.userData.dir = x < 0 ? -1 : 1; h.userData.set = st => { const q = build(dual, drive, st); q.proto ??= q.build(); s.clear(); s.add(q.proto.clone()); }; return h; } };
+  return { tyre, wall, make(dual, drive, x, style) { const h = new THREE.Group(), s = new THREE.Group(); const src = build(dual, drive, style).proto ??= build(dual, drive, style).build(); const put = q => { const c = new THREE.Group(); c.add(...q.children.map(m => m.clone())); s.add(...c.children); castAs(s, q); }; put(src); const turn = new THREE.Group(); if (x < 0) turn.rotation.y = Math.PI; turn.add(s); h.add(turn); h.userData.spin = s; h.userData.dir = x < 0 ? -1 : 1; h.userData.set = st => { const q = build(dual, drive, st); q.proto ??= q.build(); s.clear(); put(q.proto); }; return h; } };
 }
 function pbrSet(m) { const x = (f, o) => pbr(m.R, f, o); return { alu: x('EW', { color: 0xc9ccce, metalness: 1, roughness: .2, surface: 'brushed', nrm: .06, rv: .3, tint: .12 }), steel: x('EW', { color: 0x8f9295, metalness: .85, roughness: .4 }), cast: x('EW', { color: 0x26272a, metalness: .4, roughness: .6, surface: 'cast', nrm: .5 }), black: x('EW', { color: 0x101012, roughness: .7 }), chrome: x('EW', { color: 0xdfe2e4, metalness: 1, roughness: .1 }), disc: x('W', { color: 0x9a948c, metalness: .95, roughness: .34 }) }; }
 

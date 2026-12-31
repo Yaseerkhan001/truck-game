@@ -39,7 +39,7 @@ export function ridged(x, y, oct = 4) {
 
 // Uniforms shared by every custom material.
 export const U = {
-  uTime: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uRain: { value: 0 },
+  uTime: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uRain: { value: 0 }, uPool: { value: 0 }, uSnow: { value: 0 }, uWind: { value: new THREE.Vector2(.6, .3) }, tGlass: { value: null }, uSide: { value: 0 },
   tDetail: { value: null }, tNorm: { value: null }, tRand: { value: null }, tRough: { value: null },
   tRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uPlane: { value: new THREE.Vector4(0, 1, 0, 0) }, uReflOn: { value: 0 },
 };
@@ -89,11 +89,11 @@ export const rand64 = (i, j, k) => U.randData[((((j % 64) + 64) % 64) * 64 + ((i
 // Patch a standard material: world position varying, plus replacement GLSL at the colour, roughness and normal steps.
 export function patchMaterial(mat, { key, vertDecl = '', vert = '', decl = '', color = '', rough = '', normal = '', post = '' }) {
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTime: U.uTime, uWet: U.uWet, uNight: U.uNight, uRain: U.uRain, tDetail: U.tDetail, tNorm: U.tNorm, tRand: U.tRand, tRock: U.tRock, tRough: U.tRough, tRefl: U.tRefl, uReflM: U.uReflM, uPlane: U.uPlane, uReflOn: U.uReflOn });
+    Object.assign(s.uniforms, { uTime: U.uTime, uWet: U.uWet, uNight: U.uNight, uRain: U.uRain, uPool: U.uPool, uSnow: U.uSnow, tDetail: U.tDetail, tNorm: U.tNorm, tRand: U.tRand, tRock: U.tRock, tRough: U.tRough, tRefl: U.tRefl, uReflM: U.uReflM, uPlane: U.uPlane, uReflOn: U.uReflOn });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;varying vec3 vWN;uniform float uTime;\n${vertDecl}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\nvec4 wpp=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwpp=instanceMatrix*wpp;\n#endif\nvWP=(modelMatrix*wpp).xyz;vWN=normalize(mat3(modelMatrix)*objectNormal);\n${vert}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;varying vec3 vWN;uniform float uTime,uWet,uNight,uRain;uniform sampler2D tDetail,tNorm,tRand;\n${decl}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${color}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP;varying vec3 vWN;uniform float uTime,uWet,uNight,uRain,uPool,uSnow;uniform sampler2D tDetail,tNorm,tRand;\n${decl}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${color}\nif(uSnow>.01){float sn=smoothstep(.45,.85,vWN.y)*smoothstep(0.,.35,uSnow*1.3-.3*texture2D(tDetail,vWP.xz*.11).a);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.85,.92),sn*.93);}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${rough}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${normal}`)
       .replace('#include <opaque_fragment>', `${post}\n#include <opaque_fragment>`);

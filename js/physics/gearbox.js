@@ -4,7 +4,7 @@ import { G0, RPM, clamp, lerp, smooth, toward } from './maths.js';
 const PACE = { splitter: .62, main: 1, range: 1.2 };
 
 export class Gearbox {
-  constructor() { this.mode = 'auto'; this.reset(); }
+  constructor() { this.mode = 'auto'; this.slow = 1; this.grip = 1; this.reset(); }
   reset() { this.i = 0; this.dir = 1; this.phase = 0; this.t = 0; this.next = null; this.cap = 0; this.locked = false; this.since = 9; this.last = 0; this.kick = 0; this.out = 1; this.pedal = 0; this.think = 0; this.grind = 0; this.neutral = false; this.stuck = 0; }
   list(c) { return this.dir < 0 ? c.gearbox.rev : c.gearbox.list; }
   gear(c) { return this.neutral ? null : this.list(c)[this.i]; }
@@ -36,9 +36,9 @@ export class Gearbox {
   }
   // Clutch and shift sequence. Returns { G, cap, mult, hold, cut } for the driveline and engine.
   step(dt, c, eng, s) {
-    const B = c.gearbox, E = c.engine, L = this.list(c), full = E.peak * B.clutch, at = B.type === 'at', o = this.o ??= {}; this.since += dt; this.t += dt; o.hold = 0; o.cut = 0; o.sync = 0; o.mult = 1; let g = L[this.i], shaft = s.shaft * Math.abs(g.r) * c.final * (this.dir < 0 ? -1 : 1) * RPM;
+    const B = c.gearbox, E = c.engine, L = this.list(c), at = B.type === 'at', full = E.peak * B.clutch * (at ? 1 : this.grip), o = this.o ??= {}; this.since += dt; this.t += dt; o.hold = 0; o.cut = 0; o.sync = 0; o.mult = 1; let g = L[this.i], shaft = s.shaft * Math.abs(g.r) * c.final * (this.dir < 0 ? -1 : 1) * RPM;
     if (this.phase) {
-      const sp = B.shift * PACE[this.moved ?? 'main'] * (s.grade > .03 && s.gas > .5 ? .72 : 1); if (at) { // power shift: two clutches overlap, torque dips but never stops
+      const sp = B.shift * this.slow * PACE[this.moved ?? 'main'] * (s.grade > .03 && s.gas > .5 ? .72 : 1); if (at) { // power shift: two clutches overlap, torque dips but never stops
         if (this.phase === 1) { o.cut = .45; if (this.t > .14 * sp) { this.i = this.next; this.neutral = false; this.phase = 3; this.t = 0; } } else { o.cut = .3; if (this.t > .22 * sp) this.phase = 0; } this.cap = Math.min(full * .62, this.converter(E, eng, shaft, full, o)); }
       else if (this.phase === 1) { o.cut = 1; this.cap = toward(this.cap, 0, full * dt / (.13 * sp)); if (this.t > .14 * sp) { this.phase = 2; this.t = 0; this.locked = false; } }
       else if (this.phase === 2) { this.cap = 0; const q = L[this.next], want = s.shaft * Math.abs(q.r) * c.final * (this.dir < 0 ? -1 : 1) * RPM, aim = Math.max(want, E.idle); o.hold = aim; o.sync = eng.rpm > aim + 30 ? 1 : 0; if ((this.t > .2 * sp && Math.abs(eng.rpm - aim) < 70) || this.t > 1.1) { this.i = this.next; this.neutral = false; this.phase = 3; this.t = 0; } g = null; }
