@@ -13,7 +13,7 @@ const NAMES = ['Ravi Kamat', 'Sunita Naik', 'Imran Shaikh', 'Lakshmi Gowda', 'Jo
 
 export class Career {
   constructor(o = {}, base = {}) {
-    const v = this.v = { ver: 1, name: 'Driver', company: 'My Transport', mark: 'ॐ', colour: '#c8102e', mode: 'career', min: 570, xp: 0, points: 1, skills: {}, rep: 50, jobs: 0, late: 0, broken: 0, km: 0, litres: 0, drive: 0, wake: 0, trucks: [], garages: [], staff: [], loans: [], contract: null, active: null, seq: 1, log: [], best: 0, perfect: 0, lastDay: 0, seen: [], ...o };
+    const v = this.v = { ver: 1, name: 'Driver', company: 'My Transport', mark: '★', colour: '#c8102e', mode: 'career', min: 570, xp: 0, points: 1, skills: {}, rep: 50, jobs: 0, late: 0, broken: 0, km: 0, litres: 0, drive: 0, wake: 0, trucks: [], garages: [], staff: [], loans: [], contract: null, active: null, seq: 1, log: [], best: 0, perfect: 0, lastDay: 0, seen: [], ...o }; if (v.mark === '\u0950') v.mark = '★'; // an old sign that is not offered any more
     this.book = new Ledger(o.book); delete v.book; if (!o.ver) this.found(base); this.say = () => {};
   }
   // First start, or the first start after an older version of the game: money, trucks and deliveries are carried over

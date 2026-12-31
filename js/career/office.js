@@ -7,7 +7,7 @@ import { quote, service, advised, price, word, WASH } from './service.js';
 export const TABS = [['loads', 'Loads'], ['company', 'Company'], ['trucks', 'Trucks'], ['service', 'Service'], ['drivers', 'Drivers'], ['bank', 'Bank'], ['books', 'Books']];
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const pc = v => Math.round(v * 100) + '%', km = v => v.toLocaleString('en-IN', { maximumFractionDigits: v < 100 ? 1 : 0 }) + ' km', bar = (v, t = '') => `<i class="meter" role="img" aria-label="${t}"><b style="width:${Math.round(Math.max(0, Math.min(1, v)) * 100)}%"></b></i>`;
-const MARKS = ['ॐ', 'ಶ್ರೀ', '★', '☀', '✿', '▲', '◆', 'GR'];
+const MARKS = ['★', 'ಶ್ರೀ', '☀', '✿', '▲', '◆', 'GR'];
 export class Office {
   // o: career, tabs and box elements, busy() while a job runs, models(), swap(id), store(), depots(), swapped()
   constructor(o) { Object.assign(this, o); this.tab = 'loads'; this.span = 7; this.pick = new Set(); this.wash = false; this.sure = null; this.tabs.innerHTML = TABS.map(([k, n]) => `<button role="tab" data-t="${k}">${n}</button>`).join(''); this.tabs.onclick = e => { const b = e.target.closest('[data-t]'); if (b) this.go(b.dataset.t); }; this.tabs.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; const i = TABS.findIndex(t => t[0] === this.tab); this.go(TABS[(i + d + TABS.length) % TABS.length][0]); this.tabs.querySelector('[aria-selected=true]').focus(); }; this.box.onclick = e => { const b = e.target.closest('[data-a]'); if (b) this.press(b); }; this.box.onchange = e => { const t = e.target, k = t.dataset.f; if (k) this.field(k, t.value); }; }
