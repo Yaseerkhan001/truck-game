@@ -64,6 +64,13 @@ export function boxM(w, h, d, size = 1) {
 export function rbox(w, h, d, r = .04) {
   const g = loft([[-d / 2, -h / 2], [d / 2, -h / 2], [d / 2, h / 2], [-d / 2, h / 2]], w / 2, { r: Math.min(r, w * .49), round: r * 1.4 }); return g;
 }
+// Box with cut edges in 44 triangles, for things that stand about in numbers
+export function cbox(w, h, d, r = .04) {
+  const s = [w / 2, h / 2, d / 2], e = Math.min(r, ...s.map(q => q * .8)), pos = [], nor = [], idx = [], id = (c, a) => c * 3 + a; for (let c = 0; c < 8; c++) { const q = [c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1]; for (let a = 0; a < 3; a++) { for (let k = 0; k < 3; k++) { pos.push(q[k] * (k === a ? s[k] : s[k] - e)); nor.push(k === a ? q[k] : 0); } } }
+  const tri = (a, b, c) => { const P = i => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], [A, B, C] = [P(a), P(b), P(c)], u = B.map((x, i) => x - A[i]), v = C.map((x, i) => x - A[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = A.map((x, i) => x + B[i] + C[i]); n[0] * m[0] + n[1] * m[1] + n[2] * m[2] > 0 ? idx.push(a, b, c) : idx.push(a, c, b); }, quad = (a, b, c, d) => { tri(a, b, c); tri(b, d, c); };
+  for (let a = 0; a < 3; a++) { const b = (a + 1) % 3, c = (a + 2) % 3; for (const o of [0, 1 << a]) quad(id(o, a), id(o | 1 << b, a), id(o | 1 << c, a), id(o | 1 << b | 1 << c, a)); for (const o of [0, 1 << b, 1 << c, 1 << b | 1 << c]) quad(id(o, b), id(o | 1 << a, b), id(o, c), id(o | 1 << a, c)); } for (let c = 0; c < 8; c++) tri(id(c, 0), id(c, 1), id(c, 2));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(48), 2)); g.setIndex(idx); return g;
+}
 export function lathe(pts, seg = 32) { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); g.rotateZ(-Math.PI / 2); return g; } // axis -> x
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();

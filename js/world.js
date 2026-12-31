@@ -1,3 +1,4 @@
+import { FONT, ALL } from './region/words.js';
 // Puts a map together and answers physics questions: ground height, grip, solids and signals.
 import { pool, FARTREE } from './pool.js';
 import * as THREE from 'three';
@@ -28,7 +29,7 @@ export class World {
     await step(.12, 'Raising the ghats'); this.terrain = new Terrain(map, path, this.sites); this.group = new THREE.Group(); scene.add(this.group);
     await step(.4, 'Shaping hills and fields'); if (map.tunnel) { this.tunnel = new Tunnel(this, map.tunnel); this.terrain.top = (x, z) => this.tunnel.top(x, z); }
     this.terrain.build(this.group); this.rocks = new RockWalls(this.group, this.terrain);
-    await step(.52, 'Laying the road'); this.road = new Road(map, path, this.terrain, this.sites); this.road.tunnel = this.tunnel; this.road.build(this.group); this.works = new RoadWorks(this); this.works.build(this.group); this.side = new Roadside(this); this.side.build(this.group); for (const b of this.side.walls) this.put(b.x, b.z, b.r, { box: b });
+    await Promise.race([document.fonts?.load(`700 40px ${FONT.split(',')[1]}`, ALL)?.catch(() => {}), new Promise(r => setTimeout(r, 2500))]); await step(.52, 'Laying the road'); this.road = new Road(map, path, this.terrain, this.sites); this.road.tunnel = this.tunnel; this.road.build(this.group); this.works = new RoadWorks(this); this.works.build(this.group); this.side = new Roadside(this); this.side.build(this.group); for (const b of this.side.walls) this.put(b.x, b.z, b.r, { box: b });
     await step(.66, 'Painting shop signs'); this.buildings = new Buildings(map, path, this.terrain, this.road, this.sites); this.buildings.build(this.group); this.signals(this.group); if (this.tunnel) { const B = this.buildings; this.tunnel.build(this.group); this.tunnel.shapes((...a) => B.solid(...a), (...a) => B.over(...a)); }
     for (const b of this.buildings.boxes) this.put(b.x, b.z, b.r, { box: b }); for (const b of this.buildings.overs) this.put(b.x, b.z, b.r, { box: b }, this.over); for (const [x, z, r] of this.road.solids) this.addSolid(x, z, r, 9.7);
     { const S = U.uSpots.value; [...this.sites.filter(s => !s.lane), ...this.sites.filter(s => s.fuel)].slice(0, 8).forEach((s, i) => { const p = path.at(s.s + (i > 3 ? 40 : 0), s.side * 3); S[i].set(p.x, p.z, 0, s.fuel ? 46 : 34); }); }
