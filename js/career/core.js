@@ -1,5 +1,6 @@
 // Career: the driver, the company, jobs with their stages, trucks, garages, hired drivers and loans. Plain data and rules, no pictures.
 import { rng, clamp } from '../util.js';
+import { BURN } from '../physics/maths.js';
 import { GOODS } from '../trailers/cargo.js';
 import { Ledger } from './ledger.js';
 export const DAY = 1440, DIESEL = 92, TANK = 380;
@@ -33,6 +34,8 @@ export class Career {
   pass(min) { const v = this.v; v.min += min; while (this.day > v.lastDay) { v.lastDay++; this.newDay(v.lastDay); } }
   // Wait until this hour of the day, always forwards
   until(hour) { this.pass(((hour - this.hour) % 24 + 24) % 24 * 60); }
+  // Waiting for an hour before a job: once for each finished job, so that waiting alone does not earn the drivers' income
+  wait(hour) { if (this.v.waited === this.v.jobs) return false; this.v.waited = this.v.jobs; this.until(hour); return true; }
   drive(sec, km, litres) { const v = this.v; v.drive += sec / 4; v.km += km; v.litres += litres; } // the clock of the game runs 15 times as fast: 4 s are one minute
   get tired() { return clamp(this.v.drive / 600, 0, 1.4); } // 1 after ten hours at the wheel
   sleep(h = 8) { this.pass(h * 60); this.v.drive = Math.max(0, this.v.drive - h * 75); }
@@ -56,7 +59,7 @@ export class Career {
     const r = rng(seed * 31 + 7), v = this.v, S = k => v.skills[k] ?? 0, C = v.contract; list = list.map((j, i) => {
       j = { ...j, type: 'own' }; const g = GOODS[j.item] ?? {}; if (i > 0) { const q = r(); if (q < .16) j.type = 'urgent'; else if (g.wide || g.danger) j.type = 'special'; else if (q > .84 && !C) j.type = 'contract'; }
       const k = (1 + (v.rep - 50) / 400) * (1 + (j.dist > 6000 ? S('far') * .04 : 0)) * (1 + (j.fragile ? S('care') * .03 : 0)) * (1 + (j.tons > 21 ? S('heavy') * .03 : 0)) * ({ urgent: 1.35 + S('fast') * .03, special: 1.12, contract: 1.05 }[j.type] ?? 1); j.pay = Math.round(j.pay * k / 50) * 50; j.par = j.par * (j.type === 'urgent' ? .82 : 1); j.limit = j.par * (j.type === 'urgent' ? 1.25 : 1.9);
-      j.fuel = Math.round(j.dist / 1000 * (.30 + (15 + j.tons) * .006) * DIESEL); return j; });
+      j.fuel = Math.round(j.dist / 1000 * (.30 + (15 + j.tons) * .006) * BURN * DIESEL); return j; });
     const q = { ...list[0], type: 'quick' }; q.pay = Math.round(q.pay * .55 / 50) * 50; q.fuel = 0; q.quick = true; list = list.map(j => ({ ...j, lock: this.lock(j) })); list.sort((a, b) => !!a.lock - !!b.lock); if (this.level < 8) { q.lock = ''; list.splice(Math.min(1, list.length), 0, q); }
     if (C && C.from === list[0].from) { const j = { ...C.job, type: 'contract', part: C.done + 1, lock: '' }; list.unshift(j); } return list.map((j, i) => ({ ...j, id: `J${v.jobs}-${seed}-${i}` }));
   }
