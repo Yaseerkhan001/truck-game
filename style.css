@@ -113,3 +113,5 @@ details{margin-top:18px}summary{cursor:pointer;font-size:19px;font-weight:600;pa
 @media(max-height:560px){#cvbar{display:none}}
 /* Settings on a phone held sideways: one row of pages, small buttons, the rest for the list */
 @media(max-height:520px){#set{padding:8px 16px 0 28px;width:min(640px,100%)}#set header{display:flex;align-items:center;gap:12px}#set h2{font-size:24px;margin:0;flex:none}#set nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px 0}#set nav button{flex:none}#set .body{margin-top:6px}#set .say{min-height:0;padding:0}#set footer{padding:5px 0 8px;flex-wrap:nowrap}#set footer button{height:42px;font-size:17px;padding:0 10px}.pres{margin:4px 0}.pres button{min-height:44px}#set .note{margin:4px 0}}
+/* Low windows: the message goes to the top and gets smaller, and the hint stays clear of it */
+@media(max-height:520px){body:not(.touch) #toast{top:2%;font-size:18px;padding:5px 14px 4px}body.cab:not(.touch) #prompt{top:30%;font-size:18px}body:not(.touch) #task{font-size:14px;max-width:26vw}}
