@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, fbm, smooth, clamp, patchMaterial } from './util.js';
 import { ROCK_GLSL } from './rock.js';
+import { library } from './assets/library.js';
+import { thinner } from './pool.js';
 
 const CELL = 64, SHAPES = 7, DETAIL = [10, 4, 1];
 // One boulder of about 1 m radius: a block split along flat planes, with worn edges. soft: rolled smooth by water
@@ -17,7 +19,7 @@ export class Stones {
   // open(x, z, r): may a stone lie here? put(x, z, r, top): called once for each stone that a truck cannot roll over, when the eye first comes near
   constructor(group, terrain, open, put, shore = 1) {
     this.shore = shore;
-    this.t = terrain; this.open = open; this.put = put; this.seen = new Set(); this.cells = new Map(); this.last = null; const G = [], V = [0, 0, 0]; let nv = 0, ni = 0; for (let k = 0; k < SHAPES; k++) { G.push(DETAIL.map((d, l) => { const g = shape(k + 1, d, k > 4); nv += g.attributes.position.count; ni += g.index.count; V[l] = g.index.count / 3; return g; })); }
+    this.t = terrain; this.open = open; this.put = put; this.seen = new Set(); this.cells = new Map(); this.last = null; const G = [], V = [0, 0, 0]; let nv = 0, ni = 0; for (let k = 0; k < SHAPES; k++) { const own = library.stone('boulder' + k); G.push(DETAIL.map((d, l) => { const g = own ? l ? mergeVertices(thinner(own, l > 1 ? .3 : .12), 1e-3) : own : shape(k + 1, d, k > 4); nv += g.attributes.position.count; ni += g.index.count; V[l] = g.index.count / 3; return g; })); }
     this.cap = 1500; const m = this.m = new THREE.BatchedMesh(this.cap, nv, ni, Stones.material()); this.ids = G.map(L => L.map(g => m.addGeometry(g))); for (let i = 0; i < this.cap; i++) { m.addInstance(this.ids[0][2]); m.setVisibleAt(i, false); } m.setColorAt(0, new THREE.Color(1, 1, 1)); m.sortObjects = false; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); this.used = 0;
   }
   static material() {

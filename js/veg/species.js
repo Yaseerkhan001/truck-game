@@ -1,4 +1,5 @@
 // Trees and plants of the Western Ghats, grown from rules: trunk, limbs that reach for the crown, twigs with leaf pictures. Each kind has several individuals and two levels of detail.
+import { library } from '../assets/library.js';
 import * as THREE from 'three';
 import { rng, clamp, lerp, smooth, noise } from '../util.js';
 import { CARD } from './cards.js';
@@ -92,5 +93,5 @@ export const KINDS = {
 };
 const MAKE = new Map();
 // Grow everything: a list of { kind, geo: [fine, plain], size, foot, crown, trunk, near }
-export function grow() { const L = []; let q = 0; for (const kind in KINDS) for (const [f, o] of KINDS[kind]) { const seed = 100 + 7 * q++, A = f(o, seed, true), B = f(o, seed, false), geo = [A.b.geo(), B.b.geo()]; geo[0].computeBoundingBox(); const bb = geo[0].boundingBox, w = Math.max(-bb.min.x, bb.max.x, -bb.min.z, bb.max.z), size = Math.max(bb.max.y + .1, w * 2) * 1.02; L.push({ kind, geo, size, foot: .1, crown: A.crown, trunk: A.trunk, H: A.H, near: o.near ?? 0, tris: geo.map(g => g.index.count / 3) }); } return L; }
+export function grow() { const L = []; let q = 0; for (const kind in KINDS) for (const [f, o] of KINDS[kind]) { const seed = 100 + 7 * q++, A = f(o, seed, true), B = f(o, seed, false), geo = [A.b.geo(), B.b.geo()]; geo[0].computeBoundingBox(); const bb = geo[0].boundingBox, w = Math.max(-bb.min.x, bb.max.x, -bb.min.z, bb.max.z), size = Math.max(bb.max.y + .1, w * 2) * 1.02; const own = library.get('tree', kind); if (own && !own.sized) library.scale(own, bb.max.y / own.size.y); const os = own && Math.max(own.size.y + .1, own.size.x, own.size.z) * 1.02; L.push({ kind, geo, own, size: os || size, foot: .1, crown: A.crown, trunk: A.trunk, H: A.H, near: o.near ?? 0, tris: geo.map(g => g.index.count / 3) }); } return L; }
 void MAKE;

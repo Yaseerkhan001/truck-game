@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import { rng, fbm, noise, clamp, smooth, rand64 } from './util.js';
 import { paintCards, CARD } from './veg/cards.js';
 import { grow } from './veg/species.js';
+import { thinner } from './pool.js';
 import { F, plantMaterial, plantShadow, grassMaterial, farMaterial, farShadow, bakeFar } from './veg/foliage.js';
 
 const BLOCK = 32, NEAR = [[70, 0], [130, 34], [170, 52], [220, 72]], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Vector4();
 let KIT = null; // painted once for all maps
+const tree = m => { if (m.transparent) { m.transparent = false; m.alphaTest ||= .4; m.depthWrite = true; } return m; };
 export class Vegetation {
   // Paint the leaves, grow the plants and take their distant pictures. size: pixels of one leaf picture
   static async prepare(renderer, size = 512) {
@@ -20,6 +22,8 @@ export class Vegetation {
   pick(kind, r) { const L = this.by[kind]; return L[r() * L.length | 0]; }
   makeNear() {
     const cap = this.cap = 2600; let nv = 0, ni = 0; for (const k of this.kinds) for (const g of k.geo) { nv += g.attributes.position.count; ni += g.index.count; } const m = this.near = new THREE.BatchedMesh(cap, nv, ni, plantMaterial()); this.ids = this.kinds.map(k => k.geo.map(g => m.addGeometry(g))); for (let i = 0; i < cap; i++) { m.addInstance(this.ids[0][1]); m.setVisibleAt(i, false); } m.setColorAt(0, C.set(1, 1, 1, 1)); m.customDepthMaterial = plantShadow(); m.sortObjects = false; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m);
+    // Trees from outside models are drawn beside them, one order for each material and level
+    this.outs = this.kinds.map(k => k.own && [0, 1].map(l => k.own.parts.map(p => { const g = l ? p.low ??= thinner(p.geo, k.own.size.y / 45) : p.geo, q = new THREE.InstancedMesh(g, tree(p.mat), 300); q.count = 0; q.castShadow = q.receiveShadow = true; q.frustumCulled = false; q.matrixAutoUpdate = false; this.group.add(q); return q; })));
   }
   makeFar(cap = 48000) {
     const n = this.farCap = cap, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.setIndex(q.index); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, q.attributes[k]); this.aP = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.aV = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); for (const a of [this.aP, this.aV]) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP', this.aP); g.setAttribute('aV', this.aV); g.instanceCount = 0; this.free = []; this.top = 0;
@@ -74,7 +78,8 @@ export class Vegetation {
   }
   // Choose the models around the eye. In the band where two levels meet, both are there and the shader mixes them
   fill(p, R, R0) {
-    const m = this.near, CE = this.CELL, a = v => Math.floor(v / CE); let n = 0; const add = (t, l, s) => { if (n >= this.cap) return; m.setMatrixAt(n, M.compose(P.set(t[0], t[1], t[2]), Q.setFromEuler(E.set(0, t[5], 0)), S.setScalar(s))); m.setGeometryIdAt(n, this.ids[t[3]][l ? 1 : 0]); const w = (t[6] - .5) * 2, b = .82 + .36 * t[7]; m.setColorAt(n, C.set(b * (1 + .16 * w), b * (1 + .06 * w), b * (1 - .1 * w), l === 0 ? 1 : l === 1 ? .5 : .2)); if (n >= this.used) m.setVisibleAt(n, true); n++; };
+    const m = this.near, CE = this.CELL, a = v => Math.floor(v / CE); let n = 0; for (const o of this.outs) if (o) for (const l of o) for (const q of l) q.count = 0;
+    const add = (t, l, s) => { if (n >= this.cap) return; M.compose(P.set(t[0], t[1], t[2]), Q.setFromEuler(E.set(0, t[5], 0)), S.setScalar(s)); const o = this.outs[t[3]]; if (o) { if (R0 && Math.hypot(t[0] - p.x, t[2] - p.z) < R0 !== !l) return; for (const q of o[l ? 1 : 0]) if (q.count < 300) { q.setMatrixAt(q.count++, M); q.instanceMatrix.needsUpdate = true; } return; } m.setMatrixAt(n, M); m.setGeometryIdAt(n, this.ids[t[3]][l ? 1 : 0]); const w = (t[6] - .5) * 2, b = .82 + .36 * t[7]; m.setColorAt(n, C.set(b * (1 + .16 * w), b * (1 + .06 * w), b * (1 - .1 * w), l === 0 ? 1 : l === 1 ? .5 : .2)); if (n >= this.used) m.setVisibleAt(n, true); n++; };
     for (let i = a(p.x - R); i <= a(p.x + R); i++) for (let j = a(p.z - R); j <= a(p.z + R); j++) { const c = this.cells.get(i * 1000 + j); if (!c) continue; for (const t of c.list) { const d = Math.hypot(t[0] - p.x, t[2] - p.z); if (d > R + 5) continue; const lim = this.kinds[t[3]].near; if (lim && d > lim) continue; const s = lim ? t[4] * (1 - .55 * smooth(lim * .8, lim, d)) : t[4]; if (d < R0 + 5) add(t, 0, s); if (d > R0 - 12) add(t, R0 ? 1 : 2, s); } }
     for (let i = n; i < this.used; i++) m.setVisibleAt(i, false); this.used = n;
   }

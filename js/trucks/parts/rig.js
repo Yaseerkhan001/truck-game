@@ -12,6 +12,7 @@ import { Caster } from '../../lod.js';
 import { GRIME } from '../../grime.js';
 import { buildInterior, buildDoorCard } from './interior.js';
 import { buildDriver } from './driver.js';
+import { library } from '../../assets/library.js';
 import { glassGeo } from '../../camera/mirrors.js';
 const X = Math.PI / 2, PI = Math.PI;
 
@@ -28,7 +29,9 @@ function coil(turns, r, wire) { const p = []; for (let i = 0; i <= turns * 10; i
 export function buildRig(options = {}) {
   const opt = { ...DEFAULTS, ...options }, m = truckMaterials(opt), lm = H.lampMaterials(), W = makeWheels(m), ch = { spec: CHASSIS[opt.chassis] }, S = H.SPEC;
   const root = new THREE.Group(), sprung = new THREE.Group(), sway = new THREE.Group(), cab = new THREE.Group(), shell = new THREE.Group(), detail = new THREE.Group(), cabDetail = new THREE.Group(); root.add(sprung); root.userData.keep = true; let dz = 0, wheels = [];
-  const slots = {}, slot = (name, parent, batch, o) => { const g = slots[name] ??= new THREE.Group(); clear(g); (batch.map ? batch.build(g, o) : batch) && (g.parent !== parent && parent.add(g)); return g; }, clear = g => { g.traverse(q => { if (!q.isMesh) return; q.geometry.dispose(); if (q.material.userData.temp) { q.material.alphaMap?.dispose(); q.material.dispose(); } }); g.clear(); };
+  // Outside models on this truck, and the built-in parts that make way for them
+  const outs = library.placed('truck', 'summit'), gone = new Set(outs.flatMap(q => q.e.hide ?? []));
+  const slots = {}, slot = (name, parent, batch, o) => { const g = slots[name] ??= new THREE.Group(); clear(g); if (gone.has(name)) return g; (batch.map ? batch.build(g, o) : batch) && (g.parent !== parent && parent.add(g)); return g; }, clear = g => { g.traverse(q => { if (!q.isMesh) return; q.geometry.dispose(); if (q.material.userData.temp) { q.material.alphaMap?.dispose(); q.material.dispose(); } }); g.clear(); };
 
   // Chassis: everything that depends on the axle layout
   const chassisG = new THREE.Group(), axleG = new THREE.Group(); sprung.add(chassisG, detail); root.add(axleG); let cs = null;
@@ -46,9 +49,9 @@ export function buildRig(options = {}) {
   function seats() { const d = side(), C = S.cabin, M = S.mounts, x = C.room.x; const at = s => opt.mirrors === 'digital' ? [s * 1.03, 2.44, 4.67] : H.MIRROR.at(s, s === d); return { cabin: { ...C, mirrors: { '1': at(1), '-1': at(-1) }, eye: [-d * C.eye[0], C.eye[1], C.eye[2]], room: { ...C.room, x: d < 0 ? x : [-x[1], -x[0]] } }, mounts: { ...M, bumper: { ...M.bumper, at: [M.bumper.at[0], M.bumper.at[1], M.bumper.at[2] + dz] }, fifth: [M.fifth[0], M.fifth[1], M.fifth[2] + dz, M.fifth[3], M.fifth[4]] } }; }
 
   // Cab
-  sprung.add(sway); sway.add(cab); cab.position.set(0, -S.pivot[1], -S.pivot[2]); cab.add(shell); const Dc = new Batch(), body = H.buildCab(m, lm, opt, Dc);  const lamps = H.buildLamps(m, lm, Dc); lamps.solid.build(shell); lamps.lens.build(shell, { cast: false }); H.doorSeal(m, 1).build(shell); H.doorSeal(m, -1).build(shell); body.body.build(shell); Dc.build(cabDetail, { cast: false }); shell.add(cabDetail);
+  sprung.add(sway); sway.add(cab); cab.position.set(0, -S.pivot[1], -S.pivot[2]); cab.add(shell); const Dc = new Batch(), body = H.buildCab(m, lm, opt, Dc);  const lamps = H.buildLamps(m, lm, Dc); lamps.solid.build(shell); lamps.lens.build(shell, { cast: false }); H.doorSeal(m, 1).build(shell); H.doorSeal(m, -1).build(shell); if (!gone.has('cab')) body.body.build(shell); if (outs.length) { const O = new Batch(); for (const q of outs) library.add(q, (g, a, x, y, z) => O.add(g, a, x, y, z), o => pbr(m.R, 'E', o)); O.build(shell); } Dc.build(cabDetail, { cast: false }); shell.add(cabDetail);
   const grilleS = s => slot('grille', shell, H.buildGrille(s, m)), barS = s => slot('bar', shell, H.buildBar(s, m, lm)), roofS = s => slot('roofbar', shell, H.buildRoofBar(s, m, lm)), stackS = s => slot('stacks', shell, s === 'stack' ? H.buildStacks(m) : new Batch()); const visorS = s => slot('visor', shell, s === 'none' ? new Batch() : H.buildVisor(m, lm, s === 'paint' ? m.paint : m.dark)), hornS = s => slot('horns', shell, H.buildHorns(s, m)), signS = () => slot('decal', shell, H.buildSign(opt.decal, m, opt.mark)); visorS(opt.visor); hornS(opt.horns); signS(); grilleS(opt.grille); barS(opt.bar); roofS(opt.roofbar); stackS(opt.stacks);
-  const doors = [-1, 1].map(s => { const g = new THREE.Group(), inner = new THREE.Group(), pv = [s * 1.17, 0, 4.78]; g.position.set(...pv); inner.position.set(-pv[0], 0, -pv[2]); g.add(inner); H.buildDoor(s, m, lm, Dc).build(inner); buildDoorCard(s, m, lm, H).build(inner); cab.add(g); g.userData = { s, open: 0, want: 0 }; return g; });
+  const doors = [-1, 1].map(s => { const g = new THREE.Group(), inner = new THREE.Group(), pv = [s * 1.17, 0, 4.78]; g.position.set(...pv); inner.position.set(-pv[0], 0, -pv[2]); g.add(inner); if (!gone.has('doors')) H.buildDoor(s, m, lm, Dc).build(inner); buildDoorCard(s, m, lm, H).build(inner); cab.add(g); g.userData = { s, open: 0, want: 0 }; return g; });
   const high = (g, y) => { g.traverse(q => { if (q.isMesh) { q.geometry.translate(0, y, 0); q.position.y -= y; } }); return g; }; // keeps road dust off parts drawn near their own origin
   const wipeG = new THREE.Group(); shell.add(wipeG); const wipers = [-.62, .34].map(x => { const p = new THREE.Group(), q = high(H.buildWiper(m).build(), 2); p.position.set(x, 2.075, H.skin.front(x, 2.075) + .012); p.rotation.set(-.242, 0, 0); p.rotation.order = 'YXZ'; p.rotation.y = x * .10; p.add(q); wipeG.add(p); return q; }), panes = doors.map(g => g.children[0].children.find(q => q.material === m.glass));
   // Mirrors: two glasses on each side, two small ones on the passenger side. Each glass turns on its own pivot; the mirror manager gives it its live picture
