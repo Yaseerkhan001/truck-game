@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ghat Raja: truck simulator</title>
+<meta name="claude:search" content="A 3D truck driving simulator set on Indian roads. Pick a load, drive a detailed high-roof V8 tractor unit or a hand-painted truck with its trailer over a ghat road with hairpins, through two towns, past a dhaba and over a river bridge. Has day and night, monsoon rain, traffic, a full cab interior with live gauges, working mirrors that show the real scene, ten cameras (driver, chase, hood, roof, bumper, wheel, trailer, cinematic, free, top-down), head movement from the physics, reversing camera and parking lines, a trailer you can uncouple and couple, left- or right-hand drive, a garage with chassis, paint and parts, and pay for each delivery. Truck physics cover axle loads, a turbo diesel, automatic, sequential and clutch gearboxes, air brakes with heat and fade, a retarder, tyre slip, a jointed trailer that can jackknife or roll over, and driver assists you can switch off. Plays with keyboard, mouse steering, gamepad, steering wheel or touch. Also known as a lorry game or driving game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Rozha+One&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Game view"></canvas>
+
+<div id="load"><h1>Ghat Raja</h1><p id="loadt">Fetching the 3D engine</p><div class="bar"><i id="loadb"></i></div></div>
+
+<div id="fade"></div>
+<div id="hud" hidden>
+  <div id="task"><b id="tcargo"></b><span id="tto"></span><span id="tinfo"></span></div>
+  <div id="toast" role="status"></div>
+  <div id="prompt"></div>
+  <canvas id="gps" width="440" height="440" aria-label="Route map"></canvas>
+  <canvas id="park" width="240" height="330" aria-label="Truck and trailer from above, with distances behind" hidden></canvas>
+  <div id="clus" aria-label="Instrument cluster" hidden></div>
+  <div id="steer" aria-hidden="true" hidden><i></i></div>
+  <div id="dash"><div id="limit">60</div><div id="speed"><b id="kmh">0</b><span>km/h</span></div><div id="side"><b id="gear">N</b><div class="m"><i id="fuelb"></i></div><small>Fuel</small><div class="m"><i id="dmgb"></i></div><small>Truck</small><small id="hudx"></small></div></div>
+  <canvas id="big" width="1000" height="1000" aria-label="Map of the whole road" hidden></canvas>
+  <pre id="tele" hidden></pre>
+  <div id="sw" hidden><div id="swb"></div><div id="swr"></div><button id="swx">Close</button></div>
+  <div id="touch"></div>
+</div>
+
+<div id="menu" hidden>
+  <section>
+    <header><h1>Ghat Raja</h1><p id="purse"></p></header>
+    <div id="bill" hidden></div>
+    <h2 id="where"></h2>
+    <div id="jobs"></div>
+    <div class="tr"><label>Truck<select id="otruck"></select></label><p id="about"></p></div>
+    <details id="garage"><summary>Garage: change its parts</summary><div class="opts" id="slots"></div></details>
+    <div class="opts">
+      <label>Map<select id="omap"></select></label>
+      <label>Time<select id="otime"><option value="6.6">Sunrise</option><option value="9.5" selected>Morning</option><option value="13">Midday</option><option value="17.35">Sunset</option><option value="21.5">Night</option></select></label>
+      <label>Weather<select id="oweather"><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="rain">Monsoon rain</option><option value="fog">Fog</option></select></label>
+      <label>Graphics<select id="oq"><option value="3">Ultra</option><option value="2">High</option><option value="1" selected>Medium</option><option value="0">Low</option></select></label>
+    </div>
+    <h2 id="omodeh">Driving experience</h2>
+    <div class="seg" id="omode" role="group" aria-labelledby="omodeh"></div>
+    <div class="go"><button id="start">Start driving</button><button id="resume" class="alt" hidden>Resume</button><button id="oset" class="lite">Settings</button><button id="ofull" class="lite">Full screen</button></div>
+    <details><summary>Controls</summary><dl id="keys"></dl></details>
+  </section>
+</div>
+<div id="set" role="dialog" aria-label="Settings" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
