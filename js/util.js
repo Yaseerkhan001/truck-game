@@ -1,6 +1,8 @@
 // Shared maths, noise, random numbers and texture helpers.
 import * as THREE from 'three';
 
+// Seconds of driving as time on the clock of the game, which runs 15 times as fast: 4 s are one minute
+export const span = s => { const m = Math.max(1, Math.round(s / 4)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 export const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

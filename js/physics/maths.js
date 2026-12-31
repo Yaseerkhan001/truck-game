@@ -1,4 +1,6 @@
 // Small maths helpers. No rendering imports, so the physics also runs in Node for tests.
+// The roads are short and the clock runs fast. The tank empties this many times as fast as the litres on the trip computer say
+export const BURN = 8;
 export const G0 = 9.81, RPM = 60 / (2 * Math.PI), RHO = 1.2;
 export const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 export const lerp = (a, b, t) => a + (b - a) * t;

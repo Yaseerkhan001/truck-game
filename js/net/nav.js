@@ -1,15 +1,23 @@
 // The driver's guide: where the truck is, the speed limit, how far it is to the goal, the next turn, and whether the truck has left the way.
 // Lane guides a map with one ring road, Guide a region with many roads. Both fill the same answer.
 import { clamp } from '../util.js';
+// How much longer a loaded truck needs in the region than the limits say, for its hills, bends, lights and traffic. metre(): seconds for one metre at a limit
+const PACE = 1.22, metre = limit => 3.6 / Math.min(limit, 75) / .85;
+// The low ghat limits already count the bends: there a truck drives close to them
+const pace = r => metre(r.limit) * (r.slow < .8 ? 1.06 : PACE);
+// Seconds from a place on a route to its end
+export const driveTime = (R, at = 0) => R.legs.reduce((t, l) => t + Math.max(0, l.at + l.len - Math.max(l.at, at)) * pace(l.r), 0);
 const blank = () => ({ on: false, limit: 50, left: null, wrong: false, keep: false, eta: null, next: null, note: '', red: false, road: '' });
 
 export class Lane {
   constructor(world) { this.w = world; this.s = blank(); this.prev = null; }
-  aim(goal) { this.goal = goal; this.prev = null; }
+  aim(goal) { this.goal = goal; this.prev = null; this.t = 9; }
+  // Looked up along the road once a second
+  time(s, d, dt) { if ((this.t = (this.t ?? 9) + dt) > 1) { this.t = 0; const n = Math.ceil(Math.abs(d) / 50), q = d / (n || 1); this.tm = 0; for (let i = 0; i < n; i++) this.tm += Math.abs(q) * metre(this.w.road.limitAt(s + q * (i + .5))); } return this.tm; }
   update(dt, t) {
     const W = this.w, P = W.path, s = this.s, n = P.nearest(t.x, t.z, 60); s.red = false; s.on = !!n; if (!n) return s; const dir = n.tx * Math.sin(t.yaw) + n.tz * Math.cos(t.yaw) > 0 ? 1 : -1; s.limit = W.road.limitAt(n.s); s.lat = n.d; s.off = Math.abs(n.d) > 7; s.dir = dir;
     if (this.prev != null && Math.abs(n.d) < 6 && t.v > .5) W.terrain.towns.forEach((w, i) => { const line = w.s - dir * 7.5, a = P.delta(this.prev + dir * 5.2, line) * dir, b = P.delta(n.s + dir * 5.2, line) * dir; if (a > 0 && b <= 0 && a < 8 && W.phase(i) === 'r') s.red = true; }); this.prev = n.s; this.last = n.s;
-    const d = this.goal ? P.delta(n.s, this.goal.s) : null; s.left = d == null ? null : Math.abs(d); s.eta = d == null ? null : Math.abs(d) / 11; s.wrong = d != null && Math.abs(d) > 60 && Math.sign(d) !== dir && Math.abs(n.d) < 7 && t.v > 3; s.keep = Math.abs(n.d) < 5 && n.d * dir * W.map.driveSide < -.6; return s;
+    const d = this.goal ? P.delta(n.s, this.goal.s) : null; s.left = d == null ? null : Math.abs(d); s.eta = d == null ? null : this.time(n.s, d, dt); s.wrong = d != null && Math.abs(d) > 60 && Math.sign(d) !== dir && Math.abs(n.d) < 7 && t.v > 3; s.keep = Math.abs(n.d) < 5 && n.d * dir * W.map.driveSide < -.6; return s;
   }
 }
 
@@ -29,7 +37,7 @@ export class Guide {
     if (this.again && !node && !s.off) { this.again = false; const old = this.route?.legs.map(l => l.r.id).join(); this.plan(n, dir, t); if (this.route && this.route.legs.map(l => l.r.id).join() !== old) this.say('Road closed ahead. New route'); }
     const R = this.route; if (R) {
       let p = node ? null : R.place(r, n.s); if (node || this.inYard) this.off = Math.max(0, this.off - dt); else if (!p && !s.off) { if ((this.off += dt) > 2.2) { this.off = 0; this.plan(n, dir, t); if (this.route) this.say('New route'); return s; } }
-      if (node && this.at != null) this.at = Math.min(this.at + Math.max(0, t.v) * dt, R.length); if (p) { this.off = 0; const back = roll && p.dir !== dir && !s.off; if (back) { if ((this.bad += dt) > 6) { this.bad = 0; this.plan(n, dir, t); p = this.route?.place(r, n.s) ?? p; } } else this.bad = 0; s.wrong = back; this.at = p.s; } else s.wrong = false; const L = (this.route ?? R).length; s.left = Math.max(0, L - (this.at ?? 0)); const q = (this.route ?? R).next(this.at ?? 0); s.next = q ? { text: q.text, ang: q.ang, dist: Math.max(0, q.at - (this.at ?? 0)), road: q.road } : null; let tm = 0; for (const l of (this.route ?? R).legs) { const a = Math.max(0, l.at + l.len - Math.max(l.at, this.at ?? 0)); tm += a / (Math.min(l.r.limit, 75) / 3.6 * (l.r.slow ?? .85)); } s.eta = tm * 1.12; s.back = R.back && !this.inYard;
+      if (node && this.at != null) this.at = Math.min(this.at + Math.max(0, t.v) * dt, R.length); if (p) { this.off = 0; const back = roll && p.dir !== dir && !s.off; if (back) { if ((this.bad += dt) > 6) { this.bad = 0; this.plan(n, dir, t); p = this.route?.place(r, n.s) ?? p; } } else this.bad = 0; s.wrong = back; this.at = p.s; } else s.wrong = false; const L = (this.route ?? R).length; s.left = Math.max(0, L - (this.at ?? 0)); const q = (this.route ?? R).next(this.at ?? 0); s.next = q ? { text: q.text, ang: q.ang, dist: Math.max(0, q.at - (this.at ?? 0)), road: q.road } : null; s.eta = driveTime(this.route ?? R, this.at ?? 0); s.back = R.back && !this.inYard;
     } else { s.left = null; s.next = null; s.wrong = false; s.eta = null; }
     s.keep = !node && !s.off && (r.oneway ? roll && dir < 0 : n.d * dir * W.map.driveSide < -.6 && Math.abs(n.d) < r.hw); s.keepText = r.oneway ? 'No entry. This lane goes the other way' : r.pf.med ? 'Wrong carriageway. Turn round when it is safe' : 'Keep left'; return s;
   }

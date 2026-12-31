@@ -1,7 +1,7 @@
 // The vehicle: ties engine, gearbox, brakes, assists and body motion together and publishes a smooth pose for drawing.
 // The simulation lives in this.dyn, this.eng, this.box, this.brk. Public fields (x, y, z, yaw and so on) are copies
 // blended between physics steps by present(), so drawing never changes the simulation.
-import { G0, RPM, clamp, ease, lerp, smooth, toward, wrap } from './maths.js';
+import { BURN, G0, RPM, clamp, ease, lerp, smooth, toward, wrap } from './maths.js';
 import { makeConfig } from './config.js';
 import { HAUL } from '../trailers/defs.js';
 import { HOLD } from '../trailers/cargo.js';
@@ -111,8 +111,8 @@ export class Truck {
   }
   // Fuel, heat, air, oil, electrics and trip computer
   books(dt, ret, o) {
-    const e = this.eng, c = this.c, km = Math.abs(this.v) * dt / 1000, l = e.rate * dt / DIESEL; this.fuel = Math.max(0, this.fuel - l / c.tank); this.litres += l; this.odo += km; this.trip += km; if (Math.abs(this.v) > .5) this.tripT += dt; this.avg = this.tripT > 1 ? this.trip / this.tripT * 3600 : 0; this.lph = ease(this.lph, e.rate / DIESEL * 3600, 3, dt); this.inst = this.kmh > 4 ? this.lph / this.kmh * 100 : 0;
-    this.use = this.trip > .3 && this.litres > .05 ? this.trip / this.litres : this.use; this.l100 = 100 / Math.max(this.use, .1); this.range = this.fuel * c.tank * this.use; e.heat(dt, c.engine, this.kmh, this.outside, ret.W);
+    const e = this.eng, c = this.c, km = Math.abs(this.v) * dt / 1000, l = e.rate * dt / DIESEL; this.fuel = Math.max(0, this.fuel - l * BURN / c.tank); this.litres += l; this.odo += km; this.trip += km; if (Math.abs(this.v) > .5) this.tripT += dt; this.avg = this.tripT > 1 ? this.trip / this.tripT * 3600 : 0; this.lph = ease(this.lph, e.rate / DIESEL * 3600, 3, dt); this.inst = this.kmh > 4 ? this.lph / this.kmh * 100 : 0;
+    this.use = this.trip > .3 && this.litres > .05 ? this.trip / this.litres : this.use; this.l100 = 100 / Math.max(this.use, .1); this.range = this.fuel * c.tank * this.use / BURN; e.heat(dt, c.engine, this.kmh, this.outside, ret.W);
     const run = e.running; this.oil = ease(this.oil, e.rpm > 60 ? .4 * e.rpm / c.engine.idle + (run ? 1.2 : 0) + 2.7 * clamp((e.rpm - c.engine.idle) / 900, 0, 1) - Math.max(0, e.temp - 90) * .02 : 0, 4, dt); this.volt = ease(this.volt, e.state === 'crank' ? 21.5 : run ? 28.1 : 24.6, e.state === 'crank' ? 12 : 2, dt);
   }
   // Slides, cargo, rough ground and rollover
