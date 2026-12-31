@@ -63,6 +63,7 @@ export const SHARED = {
   sndUi: num('Messages and buttons', 0, 1.5, .05, 1, '×'),
   // Mirrors
   mirQ: pick('Mirror quality', 'auto', [['auto', 'Automatic'], ['0', 'Low'], ['1', 'Medium'], ['2', 'High'], ['3', 'Ultra']]),
+  crew: pick('Driver in the truck', 'all', [['all', 'Always'], ['out', 'From outside only'], ['off', 'Hidden']], 'The person at the wheel, with hands and arms in the cab view'),
   mirHud: flag('Mirrors on the screen', 0, 'Shows both mirrors at the edges of the picture'),
   mirSize: num('Size of the mirrors on the screen', .6, 1.6, .05, 1, '×'),
   // Reversing and parking

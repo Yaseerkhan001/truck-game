@@ -16,6 +16,8 @@ export const SPEC = {
   tank: 900, pivot: [0, 1.05, 3.75], camY: 1.75,
   // Driver: eye of a seated person of average height, room it may move in, mirrors, window to lean out of, and the cab's outline (front, back, top)
   cabin: { eye: [-.6, 2.67, 3.79], pitch: -.155, fov: 62, room: { x: [-.99, -.14], y: [2.36, 2.98], z: [3.66, 4.22] }, mirror: [1.52, 2.5, 4.86], window: { x: 1.19, y: 2.55, z: 4.14, out: .30 }, shell: [5.24, 2.9, 4.02] },
+  // Where the driver sits and what hands and feet hold: heights from the cab floor, z as in the drawing
+  driver: { x: -.6, y: 1.46, eye: 3.79, hip: [.495, 3.81], lean: .10, splay: .30, ratio: PHYS.steer.ratio, wheel: { y: .60, z: 4.425, tilt: .70, r: .222, rim: .0158 }, feet: { gas: -.19, brake: -.05, clutch: .13, rest: .215, z: 4.47 }, lever: [.485, .57, 4.10] },
   // Outside cameras: cab cameras in cab space, the others in truck space. fifth: x, y, z, turn, tilt
   mounts: { hood: { cab: 1, at: [0, 2.36, 5.24], pitch: -.07 }, roof: { cab: 1, at: [0, 4.34, 2.95], pitch: -.12 }, bumper: { at: [0, .82, 5.42], pitch: -.015 }, fifth: [0, 1.5, 2.72, 0, -.24] },
   lamps: { low: [.99, .945, 5.05], high: [.83, .945, 5.12], fog: [.9, .56, 5.1], tail: [.72, .80] },

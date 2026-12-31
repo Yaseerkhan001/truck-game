@@ -25,7 +25,7 @@ const PAGES = [
 ];
 const LISTS = {
   camera: [['Driver’s seat', 'truck', ['fov', 'seat', 'seatz', 'wheel', 'eyeY', 'eyeZ', 'eyeX', 'tilt']], ['Chase camera', 'truck', ['chase', 'chaseDist', 'chaseH', 'chaseEl', 'chaseFov']], ['', 'all', ['chaseStiff', 'chaseAuto', 'chaseSpeed', 'chaseRev']], ['Changing cameras', 'all', ['camTime', 'camInstant', 'cabOnly']], ['Speed', 'all', ['fovSpeed', 'blur']], ['Weather', 'all', ['flashLow', 'wipeEvery']], ['Other cameras', 'truck', ['hoodFov', 'roofFov', 'bumperFov', 'wheelFov', 'trailerFov', 'topFov', 'freeFov']]],
-  head: [['Head movement', 'all', ['headOn', 'headAmt', 'headBrake', 'headTurn', 'headVib', 'horizon', 'calm']], ['Looking around', 'all', ['lookSens', 'lookSpeed', 'lookInvert', 'lookLock', 'lookAuto', 'lookWait', 'lookTurn']]],
+  head: [['Driver', 'all', ['crew']], ['Head movement', 'all', ['headOn', 'headAmt', 'headBrake', 'headTurn', 'headVib', 'horizon', 'calm']], ['Looking around', 'all', ['lookSens', 'lookSpeed', 'lookInvert', 'lookLock', 'lookAuto', 'lookWait', 'lookTurn']]],
   picture: [['Picture', 'all', ['gfxScale', 'gfxShadow', 'gfxFar', 'gfxAO', 'gfxRefl', 'gfxVeg', 'gfxBloom', 'gfxSharp', 'gfxCap']], ['World', 'all', ['gfxCars']]],
   sound: [['Volume', 'all', ['sndMaster', 'sndEngine', 'sndRoad', 'sndTraffic', 'sndWorld', 'sndWeather', 'sndCab', 'sndUi']]],
   mirrors: [['Picture', 'all', ['mirQ', 'mirHud', 'mirSize']]], driving: [['Steering', 'ctl', ['sens', 'back', 'help']], ['Pedals', 'ctl', ['gasSens', 'brakeSens', 'clutch']]],
