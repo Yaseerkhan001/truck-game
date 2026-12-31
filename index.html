@@ -26,6 +26,7 @@
   <div id="task"><b id="tcargo"></b><span id="tto"></span><span id="tinfo"></span></div>
   <div id="toast" role="status"></div>
   <div id="hand" hidden aria-live="polite"></div>
+  <div id="fps" hidden></div>
   <div id="prompt"></div>
   <div id="turn" hidden><i></i><b></b><span></span></div>
   <canvas id="gps" width="440" height="440" aria-label="Route map"></canvas>
@@ -54,7 +55,7 @@
       <label>Map<select id="omap"></select></label>
       <label>Time<select id="otime"><option value="now" selected>Now</option><option value="6.6">Sunrise</option><option value="9.5">Morning</option><option value="13">Midday</option><option value="17.35">Sunset</option><option value="21.5">Night</option></select></label>
       <label>Weather<select id="oweather"><option value="clear">Clear</option><option value="auto">Changing weather</option><option value="scattered">Scattered clouds</option><option value="cloudy">Overcast</option><option value="drizzle">Drizzle</option><option value="rain">Monsoon rain</option><option value="downpour">Heavy downpour</option><option value="storm">Thunderstorm</option><option value="mist">Morning mist</option><option value="fog">Dense fog</option><option value="windy">Strong wind</option><option value="dust">Dust storm</option><option value="snow">Snow</option></select></label>
-      <label>Graphics<select id="oq"><option value="3">Ultra</option><option value="2">High</option><option value="1" selected>Medium</option><option value="0">Low</option></select></label>
+      <label>Graphics<select id="oq"></select></label>
     </div>
     <h2 id="omodeh">Driving experience</h2>
     <div class="seg" id="omode" role="group" aria-labelledby="omodeh"></div>

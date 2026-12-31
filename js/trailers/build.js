@@ -1,5 +1,6 @@
 // Draws every trailer in defs.js: chassis, running gear, lamps and body, with each body style as its own function.
 // All fictional companies. Space: kingpin at z = 0, forward +z, road at y = 0.
+import { Lite } from '../pool.js';
 import { Caster } from '../lod.js';
 import * as THREE from 'three';
 import { Batch, box, boxM, cyl, rbox, patch, lathe } from '../geom.js';
@@ -118,7 +119,7 @@ const BODY = {
 
 // One trailer: { root, wheels, legs, power(on), doors(k), load(item, share), T }
 export function buildTrailer(id, T, look) {
-  if (T.body === 'haul') { const t = painted(look ?? 'tarp'); return Object.assign(t, { T, open() {}, top: 4.15, freight() {} }); }
+  if (T.body === 'haul') { const t = painted(look ?? 'tarp'); let lt = null; const lite = on => { if (on && !lt) lt = new Lite([{ root: t.root, skip: t.root.children.filter(q => !q.isMesh) }, ...t.wheels.map(w => ({ root: w.userData.spin ?? w, share: 't', grid: .045, min: .09 }))]); lt?.set(on); }; return Object.assign(t, { T, lite, open() {}, top: 4.15, freight() {} }); }
   const m = mats(), root = new THREE.Group(), b = new Batch(), o = {}, info = BODY[T.body](b, T, m, o), low = T.body === 'low'; if (!low) chassis(b, T, m, { tapeY: info.tapeY, rail: T.body === 'skeletal' ? m.blue : T.body === 'flat' ? m.red : T.body === 'low' ? m.yellow : T.body === 'tip' ? m.yellow : m.rail }); else chassis(b, T, m, { top: T.deck - .04, neck: -3.3, tapeY: info.tapeY, rail: m.yellow, guards: false, spare: false, railX: .5 });
   b.build(root); for (const k of ['doors', 'curtains', 'ramps']) for (const g of o[k] ?? []) root.add(g); for (const k of ['tilt', 'ramp']) if (o[k]) root.add(o[k]);
   if (o.fan) { const f = new THREE.Group(), q = new Batch(); for (let i = 0; i < 5; i++) q.add(box(.07, .2, .01), m.grey, Math.sin(i * 1.2566) * .11, Math.cos(i * 1.2566) * .11, 0, 0, 0, -i * 1.2566); q.build(f); f.position.set(...o.fan); root.add(f); o.spin = f; }
@@ -127,7 +128,8 @@ export function buildTrailer(id, T, look) {
   const top = low ? 1.2 : T.deck - .1, fix = new Batch(); for (const s of [-.62, .62]) fix.add(box(.14, .62, .14), m.steel, s, top - .3, T.legs); fix.add(cyl(.02, .5, 8), m.grey, -.95, .92, T.legs, 0, 0, X).add(box(.03, .2, .03), m.grey, -1.19, .84, T.legs); fix.build(root); const lg = new Batch(); for (const s of [-.62, .62]) lg.add(box(.1, .72, .1), m.grey, s, .72, T.legs).add(box(.3, .04, .3), m.steel, s, .345, T.legs); lg.add(box(1.2, .05, .05), m.steel, 0, .62, T.legs + .02); const legs = lg.build(); root.add(legs);
   const dark = new Map(), LIT = [M.red, M.amberL, M.amberR, M.rev, M.fairy, M.sideLamp]; let live = true, load = null, lk = '', openK = -1;
   new Caster(root, { skip: root.children.filter(q => !q.isMesh) });
-  return { root, wheels, legs, T, top: Math.max(T.height, info.top) + .12, parts: o,
+  let lt = null; const lite = on => { if (on && !lt) lt = new Lite([{ root, skip: root.children.filter(q => !q.isMesh) }, ...wheels.map(w => ({ root: w.userData.spin, share: 't', grid: .045, min: .09 }))]); lt?.set(on); };
+  return { root, wheels, legs, T, lite, top: Math.max(T.height, info.top) + .12, parts: o,
     power(on) { if (on === live) return; live = on; root.traverse(q => { if (!q.isMesh) return; if (on) { if (q.userData.lit) q.material = q.userData.lit; } else if (LIT.includes(q.material)) { q.userData.lit = q.material; if (!dark.has(q.material)) { const d = q.material.clone(); d.emissiveIntensity = .03; dark.set(q.material, d); } q.material = dark.get(q.material); } }); },
     // k: 0 shut to 1 open, for loading and unloading
     open(k) { if (Math.abs(k - openK) < .002) return; openK = k; o.doors?.forEach(d => d.rotation.y = -d.userData.s * 4.5 * k * .98); o.curtains?.forEach(c => { c.scale.z = 1 - .86 * k; c.position.z = c.userData.z * .86 * k; }); if (o.tilt) { o.tilt.rotation.x = -.80 * k; o.gate.rotation.x = .75 * k; } if (o.ramp) o.ramp.rotation.x = -k * 2.1; o.ramps?.forEach(r => r.rotation.x = -k * 2.05); },

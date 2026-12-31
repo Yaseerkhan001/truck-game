@@ -41,17 +41,7 @@ export const SHARED = {
   // Weather
   flashLow: flag('Softer lightning', 0, 'No bright flashes in thunderstorms'),
   wipeEvery: num('Wiper pause', 2, 15, 1, 5, 's', 'Time between two wipes on the intermittent setting'),
-  // Picture. 'As chosen' follows the graphics level in the main menu
-  gfxScale: num('Sharpness of the picture', .5, 1.5, .05, 1, '×', 'Render scale. Lower is faster'),
-  gfxShadow: pick('Shadows', 'auto', [['auto', 'As chosen'], ['0', 'Low'], ['1', 'Medium'], ['2', 'High']]),
-  gfxFar: pick('Shadows in the distance', 'auto', [['auto', 'As chosen'], ['0', 'Off'], ['1', 'On']]),
-  gfxAO: pick('Shade in corners', 'auto', [['auto', 'As chosen'], ['0', 'Off'], ['1', 'On']]),
-  gfxRefl: pick('Reflections on wet roads', 'auto', [['auto', 'As chosen'], ['0', 'Off'], ['1', 'On']]),
-  gfxVeg: pick('Grass and near trees', 'auto', [['auto', 'As chosen'], ['0', 'Low'], ['1', 'Full']]),
-  gfxCars: num('Traffic', 0, 1.5, .1, 1, '×', 'Number of vehicles around you'),
-  gfxBloom: num('Glow of lights', 0, 2, .1, 1, '×'),
-  gfxSharp: num('Sharpening', 0, 1, .05, .3),
-  gfxCap: pick('Frame limit', '0', [['0', 'Screen rate'], ['60', '60'], ['40', '40'], ['30', '30']], 'The browser always waits for the screen, so there is no tearing'),
+  // Graphics live in graphics.js, which adds them to this list
   // Sound levels
   sndMaster: num('Overall volume', 0, 1, .05, .8),
   sndEngine: num('Engine and gearbox', 0, 1.5, .05, 1, '×'),
@@ -62,7 +52,6 @@ export const SHARED = {
   sndCab: num('Inside the cab', 0, 1.5, .05, 1, '×', 'Wipers, relays, rain on the roof, ventilation'),
   sndUi: num('Messages and buttons', 0, 1.5, .05, 1, '×'),
   // Mirrors
-  mirQ: pick('Mirror quality', 'auto', [['auto', 'Automatic'], ['0', 'Low'], ['1', 'Medium'], ['2', 'High'], ['3', 'Ultra']]),
   crew: pick('Driver in the truck', 'all', [['all', 'Always'], ['out', 'From outside only'], ['off', 'Hidden']], 'The person at the wheel, with hands and arms in the cab view'),
   mirHud: flag('Mirrors on the screen', 0, 'Shows both mirrors at the edges of the picture'),
   mirSize: num('Size of the mirrors on the screen', .6, 1.6, .05, 1, '×'),

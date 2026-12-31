@@ -16,7 +16,7 @@ export class Spray {
   }
   emit(x, y, z, vx, vy, vz, life, size, kind) { const i = this.i; this.i = (i + 1) % this.N; this.p.setXYZ(i, x, y, z); this.v.setXYZW(i, vx, vy, vz, life); this.t.setXYZ(i, U.uTime.value - Math.random() * .016, size, kind); this.n++; }
   tyre(key, dt, x, z, yaw, v, amount, side) { // rate and throw both rise with speed
-    const s = Math.abs(v), k = clamp(s / 22, 0, 1.3); if (s < 1.2) return; let n = (this.q.get(key) ?? Math.random()) + dt * amount * (6 + 95 * k ** 1.5); const S = Math.sin(yaw), C = Math.cos(yaw), y = this.w.ground(x, z);
+    const s = Math.abs(v), k = clamp(s / 22, 0, 1.3); if (s < 1.2) return; let n = (this.q.get(key) ?? Math.random()) + dt * amount * (this.k ?? 1) * (6 + 95 * k ** 1.5); const S = Math.sin(yaw), C = Math.cos(yaw), y = this.w.ground(x, z);
     while (n > 1) { n--; const r = Math.random, drop = r() < .42, back = v * (drop ? .1 + r() * .45 : .55), out = side * (.4 + r() * 1.6) * (.4 + k) + (r() - .5) * .8, up = (drop ? 1 + r() * 3.4 : .5 + r() * 1.5) * (.35 + k); this.emit(x + (r() - .5) * .3 - S * .45, y + .1 + r() * .22, z + (r() - .5) * .3 - C * .45, S * back + C * out, up, C * back - S * out, drop ? .45 + r() * .4 : .7 + r() * .9 * (.5 + k), drop ? .035 + r() * .04 : .45 + r() * .45, drop ? 1 : 0); } this.q.set(key, n);
   }
   update(dt, truck, traffic, cam, col, night) {

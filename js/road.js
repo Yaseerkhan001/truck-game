@@ -1,42 +1,82 @@
 // Road surface with painted markings, bridge, parapets, signs, milestones and street furniture.
 import * as THREE from 'three';
-import { patchMaterial, canvasTex, rng, clamp, smooth } from './util.js';
+import { patchMaterial, tiered, follow, canvasTex, rng, clamp, smooth } from './util.js';
 import { Batch, box, cyl, boxM } from './geom.js';
 import { TUNNEL_GLSL, tunnelLit } from './tunnel.js';
 export const HW = 5.3, LANE = 1.85; // paved half width, lane centre
 
 export function asphaltMaterial() {
-  return tunnelLit(patchMaterial(new THREE.MeshStandardMaterial({ roughness: .9, polygonOffset: true, polygonOffsetFactor: 0 }), {
+  return tiered(tunnelLit(patchMaterial(new THREE.MeshStandardMaterial({ roughness: .9, polygonOffset: true, polygonOffsetFactor: 0 }), {
     key: 'asphalt', vertDecl: 'attribute vec3 aR;varying vec3 vR;', vert: 'vR=aR;',
-    decl: `varying vec3 vR;float gPud,gPaint;vec4 gW;uniform sampler2D tRough,tRefl;uniform mat4 uReflM;uniform vec4 uPlane;uniform float uReflOn;float band(float x,float c,float w){float f=fwidth(x)+.0005;return smoothstep(w+f,w-f,abs(x-c));}${TUNNEL_GLSL}`,
-    color: `tunnel(vWP); { vec2 p=vWP.xz; vec4 a=texture2D(tDetail,p*.45),b=texture2D(tDetail,p*.037),c=texture2D(tDetail,p*.006+.4); float dist=length(vWP-cameraPosition);
-      bool road=vR.x<50.; float x=vR.x,s=vR.y;
-      vec3 col=mix(vec3(.052,.05,.048),vec3(.098,.092,.086),b.g*.7+c.g*.5-.1);
-      float pt=smoothstep(.70,.72,texture2D(tDetail,floor(vec2(x*.4,s*.11))*.137+.5).g); if(road) col=mix(col,vec3(.035),pt*.55);
-      float cr=smoothstep(.93,.985,texture2D(tDetail,p*.11).b); col*=1.-cr*.45*(1.-smoothstep(30.,90.,dist));
-      gPaint=0.;
-      if(road){ float w=exp(-pow((abs(abs(x)-1.85)-.95)/.42,2.)); col*=1.-.24*w;
+    decl: `varying vec3 vR;float gPud,gPaint,gOil,gTar;vec4 gW,gN2;uniform vec4 uSpots[8];uniform sampler2DArray tGA,tGN;float h1(float n){return fract(sin(mod(n,911.)*12.9898)*43758.5453);}float n1(float x){float i=floor(x),f=x-i;f=f*f*(3.-2.*f);return mix(h1(i),h1(i+1.),f);}
+      // A thin line of half width w at distance d, softened to the size of a pixel
+      float line(float d,float w,float px){return smoothstep(w+px,w*.35,d)*min(1.,w*1.6/px);}
+      uniform sampler2D tRough,tRefl;uniform mat4 uReflM;uniform vec4 uPlane;uniform float uReflOn;float band(float x,float c,float w){float f=fwidth(x)+.0005;return smoothstep(w+f,w-f,abs(x-c));}${TUNNEL_GLSL}`,
+    color: `tunnel(vWP); { vec2 p=vWP.xz,dx=dFdx(p),dy=dFdy(p); vec4 a=texture2D(tDetail,p*.45),b=texture2D(tDetail,p*.037),c=texture2D(tDetail,p*.006+.4); float dist=length(vWP-cameraPosition),px=dist*.0011;
+      bool road=vR.x<50.,yard=vR.x>500.; float x=vR.x,s=vR.y; gN2=vec4(0.); gOil=0.;
+      vec4 A=textureGrad(tGA,vec3(p/1.15,8.),dx/1.15,dy/1.15);
+      #if DETAIL > 0
+      vec4 N=textureGrad(tGN,vec3(p/1.15,8.),dx/1.15,dy/1.15);
+      #else
+      vec4 N=vec4(.5,.5,.9,1.);
+      #endif
+      float ag=A.a;
+      // Stretches laid in different years, with the seams of the paver between them
+      float yr=road?h1(floor(s/173.)+floor(x*.27+.5)*7.):.5; vec3 col=A.rgb*mix(.80,1.22,yr)*mix(.84,1.16,b.g*.6+c.g*.4); col=mix(col,col*vec3(1.08,1.0,.91),c.a*.7);
+      float cr=0.,tar=0.,pt=0.,loose=0.; gPaint=0.;
+      if(road){
+        // Repairs: squares of newer asphalt with a tar rim
+        float pc=floor(s/19.),r1=h1(pc+3.),r2=h1(pc+17.),r3=h1(pc+41.); if(r1<.34){ vec2 q=vec2(x-(r2*6.-3.),fract(s/19.)*19.-(4.+r3*10.)),hw=vec2(.55+r3*.95,.6+r2*2.4),e=hw-abs(q)-(n1(s*3.+r1*9.)-.5)*.05; float in1=min(e.x,e.y); pt=smoothstep(-.01-px,.01+px,in1); col=mix(col,A.rgb*mix(.55,.86,r2),pt); tar=max(tar,smoothstep(.05+px,.015,abs(in1))*.8*min(1.,.05/px)); }
+        float w=exp(-pow((abs(abs(x)-1.85)-.95)/.42,2.)); col*=1.-.24*w; col=mix(col,col*1.34+.006,w*.55*smoothstep(.35,.65,b.a)); ag=mix(ag,.55,w*.35);
+        float mid=exp(-pow((abs(x)-1.85)/.36,2.)); col*=1.-.20*mid*smoothstep(.3,.7,b.g+a.g*.2-.1);
+        #if DETAIL > 0
+        if(dist<170.&&pt<.9){
+          // Long cracks at the joints of the lanes and beside the wheel tracks, across the road, and a net of small ones where the base is weak
+          float ln=(n1(s*.31)-.5)*.34+(n1(s*2.3+7.)-.5)*.10+(n1(s*11.)-.5)*.03, k0=smoothstep(.45,.62,n1(s*.043+3.)),k1=smoothstep(.52,.68,n1(s*.057+19.)),k2=smoothstep(.55,.70,n1(s*.049+47.));
+          float d0=abs(x-.16-ln),d1=abs(x-2.86-ln*1.3),d2=abs(x+2.70+ln*1.2); cr=max(cr,max(max(line(d0,.006+.006*n1(s*5.),px)*k0,line(d1,.007,px)*k1),line(d2,.006,px)*k2));
+          float ts=s/11.,ti=floor(ts); for(int i=0;i<2;i++){ float id=ti+float(i),h=h1(id+71.); if(h<.62){ float sc=(id+.15+h)*11.-5.,wx=(n1(x*1.1+id*5.)-.5)*.75+(n1(x*5.+id)-.5)*.16,d=abs(s-sc-wx),half0=mix(1.5,5.2,h1(id+5.)),on=smoothstep(half0,half0-.6,abs(x-(h1(id+9.)-.5)*4.)); float g=line(d,.007,px)*on; if(h>.40)tar=max(tar,line(d,.035,px)*on*.9); else cr=max(cr,g); } }
+          float weak=smoothstep(.60,.72,texture2D(tDetail,vec2(s*.013+x*.02,x*.03+.4)).g)*w; if(weak>.02&&dist<70.){ vec2 g=vec2(x,s)*4.2+(a.gb-.5)*.7,ci=floor(g); float m1=9.,m2=9.; for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){ vec2 o=vec2(i,j),q=texture2D(tRand,(ci+o+.5)/64.).rg; float l=length(o+q-fract(g)); if(l<m1){m2=m1;m1=l;}else m2=min(m2,l); } cr=max(cr,line((m2-m1)*.12,.007,px)*weak); col*=1.-.12*weak; }
+        }
+        #else
+        cr=line(abs(x-.16-(n1(s*.31)-.5)*.34-(n1(s*2.3+7.)-.5)*.10),.009,px)*smoothstep(.45,.62,n1(s*.043+3.));
+        #endif
         float dash=vR.z>.5?1.:step(fract(s/9.),.36); float wear=.45+.55*smoothstep(.32,.6,b.a+a.r*.3-.05);
-        float m=band(abs(x),3.75,.07)+(vR.z>.5?band(abs(x),.13,.055):band(x,0.,.075)*dash); gPaint=clamp(m,0.,1.)*wear;
-        float ed=smoothstep(4.15,5.2,abs(x)+(b.a-.5)*1.5+(a.g-.5)*.4); col=mix(col,vec3(.21,.12,.072)*(.7+.6*a.g),ed*.93); }
-      else { col=mix(col*1.25,vec3(.17,.125,.09),smoothstep(.55,.8,b.g+(a.r-.5)*.25)*.5); }
-      float g=mix(a.r,.5,smoothstep(20.,120.,dist)); col*=.55+.9*g;
-      col=mix(col,vec3(.62,.6,.54)*(.8+.3*a.r),gPaint*.85);
-      gW=texture2D(tRough,p*.043); float rut=road?exp(-pow((abs(abs(x)-1.85)-.95)/.45,2.)):0.; gPud=smoothstep(.33,.55,(gW.g+rut*(.16+uPool*.3))*mix(.45,1.05,gWet))*smoothstep(.25,.8,gWet); col*=1.-gWet*.5; col*=1.-gPud*.35; diffuseColor.rgb=col; }`,
-    rough: '{ float wr=clamp(gW.r+(texture2D(tDetail,vWP.xz*.45).r-.5)*.25,.08,.8); roughnessFactor=mix(mix(.92,.5,gPaint*.3),wr,smoothstep(0.,.7,gWet)); roughnessFactor=mix(roughnessFactor,.035,gPud); }',
-    normal: `{ float dn=length(vWP-cameraPosition); vec4 q=texture2D(tNorm,vWP.xz*.45)-.5; vec2 o=q.xy*1.1*(1.-smoothstep(12.,60.,dn))*(1.-gPud);
+        float m=band(abs(x),3.75,.07)+(vR.z>.5?band(abs(x),.13,.055):band(x,0.,.075)*dash); wear*=mix(1.,smoothstep(.16,.62,ag+b.a*.25)*.95+.05,.8*smoothstep(70.,10.,dist))*(1.-w*.45); gPaint=clamp(m,0.,1.)*wear*(1.-pt*.8)*(1.-cr);
+        // The edge breaks off into gravel; red dust creeps in from the side
+        float ed=smoothstep(4.15,5.2,abs(x)+(b.a-.5)*1.5+(a.g-.5)*.4); if(ed>.01){ vec4 G=textureGrad(tGA,vec3(p/1.5,4.),dx/1.5,dy/1.5),D=textureGrad(tGA,vec3(p/3.7,2.),dx/3.7,dy/3.7),GN=N;
+          #if DETAIL > 0
+          GN=textureGrad(tGN,vec3(p/1.5,4.),dx/1.5,dy/1.5);
+          #endif
+ vec3 so=mix(G.rgb*vec3(1.02,.90,.78),D.rgb*vec3(.80,.86,.92),smoothstep(.35,.65,b.g*.7+c.a*.3)); loose=smoothstep(.50,.60,ed+(G.a-ag)*.22); col=mix(col,so,max(loose,ed*.42*smoothstep(.2,.8,1.-ag+b.a*.4))); col*=1.-.45*smoothstep(.12,0.,abs(ed+(G.a-ag)*.22-.52))*smoothstep(60.,20.,dist); N=mix(N,GN,loose); cr*=1.-loose; tar*=1.-loose; gPaint*=1.-loose; } }
+      else if(yard&&vR.z>.5){ // Concrete slabs of a goods yard: joints, cracks, tyre marks
+        vec4 K=textureGrad(tGA,vec3(p/3.1,6.),dx/3.1,dy/3.1),KN=N; vec2 q=vec2(x-1000.,s),cl=floor(q/4.5),f=abs(fract(q/4.5)-.5)*4.5; float j=2.25-max(f.x,f.y),h=h1(cl.x*3.7+cl.y*11.3+90.); col=K.rgb*mix(.80,1.06,h)*vec3(.94,.92,.88)*mix(.86,1.08,b.g); N=KN; ag=K.a;
+        col*=1.-.72*line(j,.012,px);
+        #if DETAIL > 0
+        N=textureGrad(tGN,vec3(p/3.1,6.),dx/3.1,dy/3.1);
+        #endif
+        col=mix(col,vec3(.10,.065,.04),smoothstep(.16,.02,j)*.35*b.a); if(h>.72&&dist<90.){ vec2 u=fract(q/4.5)-.5; float an=h*40.,d=abs(u.x*cos(an)+u.y*sin(an)+(n1((u.x-u.y)*7.+h*30.)-.5)*.16)*4.5; cr=line(d,.006,px); }
+        float tm=0.; for(int i=0;i<3;i++){ float fi=float(i),y0=-8.+fi*9.+sin(q.y*.045+fi*2.)*5.; tm=max(tm,smoothstep(.2,.1,abs(abs(q.x-y0)-1.02))*smoothstep(.42,.7,n1(q.y*.12+fi*13.)+b.a*.25)); } col*=1.-.34*tm; }
+      else { col=mix(col*1.1,vec3(.17,.125,.09),smoothstep(.55,.8,b.g+(a.r-.5)*.25)*.4); if(dist<80.){ float d=abs(texture2D(tDetail,p*.021).g-.5)*3.+(a.a-.5)*.05; cr=line(abs(d),.012,px)*smoothstep(.45,.6,b.a); } }
+      // Oil where trucks stand: drips in the middle, larger pools by the parking places
+      for(int i=0;i<8;i++){ vec4 o=uSpots[i]; if(o.w<=0.)continue; float l=distance(p,o.xy); if(l<o.w)gOil=max(gOil,(1.-l/o.w)); } if(gOil>0.||yard){ float k=yard?.55:gOil; vec4 o1=texture2D(tDetail,p*.23+.2),o2=texture2D(tDetail,p*.09+.6); gOil=smoothstep(.66,.80,o1.g*.7+o2.g*.45-.22+k*.16+(a.r-.5)*.06)*k*1.5; gOil=min(gOil,.8); }
+      col*=1.-.62*cr*min(1.,1.2); col=mix(col,vec3(.018),tar*.85); col*=mix(1.,.55+.75*smoothstep(0.,.75,ag),smoothstep(45.,8.,dist)*.55*(1.-loose)); col=mix(col,vec3(.62,.6,.54)*(.8+.3*a.r)*(.82+.3*ag),gPaint*.85); col=mix(col,vec3(.016,.015,.014),gOil*.78); gTar=max(tar,gOil); gN2=N;
+      gW=texture2D(tRough,p*.043); float rut=road?exp(-pow((abs(abs(x)-1.85)-.95)/.45,2.)):0.; gPud=smoothstep(.33,.55,(gW.g+rut*(.16+uPool*.3))*mix(.45,1.05,gWet))*smoothstep(.25,.8,gWet)*(1.-loose*.5); col*=1.-gWet*.5; col*=1.-gPud*.35; diffuseColor.rgb=col; }`,
+    rough: '{ float wr=clamp(gW.r+(texture2D(tDetail,vWP.xz*.45).r-.5)*.25,.08,.8); roughnessFactor=mix(mix(mix(.84,.98,gN2.z),.5,gPaint*.3),wr,smoothstep(0.,.7,gWet)); roughnessFactor=mix(roughnessFactor,.34,gTar*.8*(1.-gWet)); roughnessFactor=mix(roughnessFactor,.035,gPud); }', light: 'material.specularColor*=mix(.62,1.,max(gWet,gTar));',
+    normal: `{ float dn=length(vWP-cameraPosition); vec2 o=(gN2.xy*2.-1.)*.95*(1.-smoothstep(18.,85.,dn))*(1.-gPud)*(1.-gTar*.7);
       if(uRain>.1&&gTun<.5){ vec2 cp=vWP.xz*3.5,id=floor(cp); vec4 r=texture2D(tRand,(id+.5)/64.); float t=fract(uTime*1.4+r.x); vec2 dd=fract(cp)-.5-(r.yz-.5)*.5; float l=length(dd); o+=normalize(dd+.001)*sin((l-t*.45)*48.)*smoothstep(.09,.0,abs(l-t*.45))*(1.-t)*uRain*.55*(1.-smoothstep(8.,30.,dn)); }
       normal=normalize(normal+mat3(viewMatrix)*vec3(o.x,0.,o.y)); }`,
     post: `if(uReflOn>.5&&gWet>.02){ float nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.),off=abs(dot(vec4(vWP,1.),uPlane)),near=1.-smoothstep(.25,1.1,off);
       if(near>.01){ vec4 rp=uReflM*vec4(vWP,1.); vec2 ru=rp.xy/rp.w; vec3 wn=inverseTransformDirection(normal,viewMatrix); ru+=(wn.xz-vWN.xz)*.05; float ro=roughnessFactor,lod=ro*6.; vec3 rf=vec3(0.); float ws=0.;
         for(int i=-2;i<=2;i++){ float k=1.-abs(float(i))*.28; rf+=min(textureLod(tRefl,clamp(ru+vec2(0.,float(i)*ro*.05),.002,.998),lod).rgb,vec3(14.))*k; ws+=k; } rf/=ws;
         float f=mix(.12,.36,gPud)+.62*pow(1.-nv,4.); f*=mix(1.-ro*.95,1.,gPud)*smoothstep(0.,.6,gWet)*(1.-gPaint*.4); outgoingLight=mix(outgoingLight,rf,clamp(f,0.,.92)*near); } }`,
-  }));
+  })));
 }
 
 export const signTex = (w, h, draw) => new THREE.MeshStandardMaterial({ map: canvasTex(w, h, draw, { repeat: false }), roughness: .5, side: 2 });
 export const std = (color, roughness = .8, metalness = 0, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
 
+// Yard slabs know their own axes, so that joints run along the walls. concrete: slabs, else plain asphalt
+export function slabCoords(g, concrete) { const p = g.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { a[i * 3] = 1000 + p.getX(i); a[i * 3 + 1] = p.getZ(i); a[i * 3 + 2] = concrete ? 1 : 0; } g.setAttribute('aR', new THREE.Float32BufferAttribute(a, 3)); }
 export class Road {
   constructor(map, path, terrain, sites) {
     Object.assign(this, { map, path, terrain, sites }); this.solids = []; this.boards = []; this.lamps = [];
@@ -49,15 +89,15 @@ export class Road {
   limitAt(s) { return this.terrain.towns.some(t => Math.abs(this.path.delta(t.s, s)) < t.half) ? this.map.townLimit : this.map.limit; }
   solidLine(s) { return this.tunnel?.near(s, 45) || Math.abs(this.path.at(s).k) > .0028 || this.limitAt(s) < this.map.limit || Math.abs(this.path.delta(this.bridgeS, s)) < 90; }
   build(group) {
-    const P = this.path, mat = asphaltMaterial(), cols = [-HW - .5, -HW, -3.75, -1.85, 0, 1.85, 3.75, HW, HW + .5], step = 4, segs = Math.floor(P.length / 200);
+    const P = this.path, mat = asphaltMaterial(), cols = [-HW - 1.15, -HW, -3.75, -1.85, 0, 1.85, 3.75, HW, HW + 1.15], step = 4, segs = Math.floor(P.length / 200);
     for (let q = 0; q < segs; q++) {
       const s0 = P.length * q / segs, n = Math.ceil(P.length / segs / step), pos = [], ar = [], idx = [];
       for (let i = 0; i <= n; i++) { const s = s0 + P.length / segs * i / n, so = this.solidLine(s) ? 1 : 0; cols.forEach((c, j) => { const p = P.at(s, c), e = j === 0 || j === cols.length - 1; pos.push(p.x, p.y - Math.abs(c) * .012 - (e ? .9 : 0), p.z); ar.push(c, s, so); }); if (i < n) for (let j = 0; j < cols.length - 1; j++) { const a = i * cols.length + j, b = a + cols.length; idx.push(a, a + 1, b, a + 1, b + 1, b); } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(ar, 3)); g.setIndex(idx); g.computeVertexNormals();
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m); (this.surface ??= []).push(m);
     }
-    const flat = mat.clone(); flat.onBeforeCompile = mat.onBeforeCompile; flat.customProgramCacheKey = mat.customProgramCacheKey; flat.polygonOffsetFactor = 1; flat.polygonOffsetUnits = 2;
-    for (const s of this.sites) { const g = new THREE.BoxGeometry(s.depth, .8, s.half * 2, Math.ceil(s.depth / 10), 1, Math.ceil(s.half / 5)); g.setAttribute('aR', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(99), 3)); const m = new THREE.Mesh(g, flat); m.position.set(s.x, s.y - .4, s.z); m.rotation.y = s.yaw; m.receiveShadow = true; group.add(m); this.surface.push(m); }
+    const flat = mat.clone(); flat.onBeforeCompile = mat.onBeforeCompile; flat.customProgramCacheKey = mat.customProgramCacheKey; flat.polygonOffsetFactor = 1; flat.polygonOffsetUnits = 2; follow(flat);
+    for (const s of this.sites) { const g = new THREE.BoxGeometry(s.depth, .8, s.half * 2, Math.ceil(s.depth / 10), 1, Math.ceil(s.half / 5)); slabCoords(g, !s.fuel && !s.lane); const m = new THREE.Mesh(g, flat); m.position.set(s.x, s.y - .4, s.z); m.rotation.y = s.yaw; m.receiveShadow = true; group.add(m); this.surface.push(m); }
     this.furniture(group);
   }
   place(b, geo, mat, s, lat, y, ry = 0, rx = 0, rz = 0) { const p = this.path.at(s, lat); return b.add(geo, mat, p.x, (y >= 100 ? 0 : p.y) + y, p.z, rx, Math.atan2(p.tx, p.tz) + ry, rz); }

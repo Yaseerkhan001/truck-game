@@ -10,6 +10,8 @@ const C = THREE.ShaderChunk, LINE = 'directLight.color *= ( directLight.visible 
 		#else
 		${near}
 		#endif` + s.slice(b); } }
+// Lamps that are switched off, and surfaces outside the cone or reach of a lamp, skip the costly part of the light. The picture is the same
+{ let s = C.lights_fragment_begin; const on = (pick, info) => { const a = s.indexOf(pick); if (a < 0) return; const b = s.indexOf('RE_Direct( directLight', a), e = s.indexOf(';', b) + 1, v = pick.slice(0, pick.indexOf(' ')); s = s.slice(0, a) + pick + ` if ( ${v}.color.g > 0. ) {` + s.slice(a + pick.length, b) + 'if ( directLight.visible ) ' + s.slice(b, e) + ' }' + s.slice(e); }; on('pointLight = pointLights[ i ];'); on('spotLight = spotLights[ i ];'); C.lights_fragment_begin = s; }
 export class FarShade {
   constructor(scene) { const L = this.light = new THREE.DirectionalLight(0x000000, 0), s = L.shadow; s.mapSize.set(2048, 2048); s.bias = -.0012; s.normalBias = .6; s.camera.near = 10; s.camera.far = 1500; s.autoUpdate = false; this.R = 430; Object.assign(s.camera, { left: -this.R, right: this.R, top: this.R, bottom: -this.R }); s.camera.updateProjectionMatrix(); L.castShadow = false; this.dir = new THREE.Vector3(); this.at = new THREE.Vector3(1e9, 0, 0); this.age = 9; this.count = 0; scene.add(L, L.target); }
   get on() { return this.light.castShadow; } set on(v) { if (this.light.castShadow !== v) { this.light.castShadow = v; this.at.x = 1e9; } }

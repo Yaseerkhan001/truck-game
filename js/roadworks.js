@@ -28,5 +28,5 @@ export class RoadWorks {
     const hp = [], hu = [], hi = []; for (const h of this.holes) { const b = hp.length / 3, S = h.R * 1.3, c = Math.cos(h.a), s = Math.sin(h.a); for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const a = (u * 2 - 1) * S, e = (v * 2 - 1) * S, q = P.at(h.s + a * s + e * c, h.lat + a * c - e * s); hp.push(q.x, q.y + this.low(h.s, h.lat + a * c - e * s) + .006, q.z); hu.push(u, v); } hi.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
     this.hm = new THREE.MeshStandardMaterial({ map: col, normalMap: nor, transparent: true, roughness: .95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: 2 }); const hg = new THREE.Mesh(mk(hp, hu, hi), this.hm); hg.receiveShadow = true; hg.renderOrder = 1; group.add(hg);
   }
-  update() { const w = U.uWet.value; if (w === this.wet) return; this.wet = w; this.mat.roughness = .82 - .5 * w; this.mat.color.setScalar(1 - .4 * w); this.hm.roughness = .95 - .87 * clamp(w * 1.4, 0, 1); this.hm.color.setScalar(1 - .45 * w); }
+  update() { const w = U.uWet.value; if (w === this.wet) return; this.mat.userData.live = this.hm.userData.live = true; this.wet = w; this.mat.roughness = .82 - .5 * w; this.mat.color.setScalar(1 - .4 * w); this.hm.roughness = .95 - .87 * clamp(w * 1.4, 0, 1); this.hm.color.setScalar(1 - .45 * w); }
 }

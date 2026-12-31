@@ -1,6 +1,6 @@
 // Road surfaces of a region: every road as a strip with the markings of its kind, junctions, kerbs, medians, bridges and rails.
 import * as THREE from 'three';
-import { clamp, smooth, rng, canvasTex } from '../util.js';
+import { clamp, smooth, rng, canvasTex, TIER } from '../util.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Batch, box, cyl } from '../geom.js';
 import { asphaltMaterial, std, signTex } from '../road.js';
@@ -10,12 +10,12 @@ const KIND = { two: 0, street: 1, narrow: 2, dual: 3, avenue: 4, six: 5, slip: 6
 const LOOK = `void look(float k,out vec4 a,out vec3 b){a=vec4(3.75,0.,0.,0.);b=vec3(5.3,1.85,1.85);if(k<.5)return;if(k<1.5){a=vec4(0.);b=vec3(6.2,2.,2.);return;}if(k<2.5){a=vec4(3.15,0.,0.,-1.);b=vec3(3.5,1.6,1.6);return;}if(k<3.5){a=vec4(9.4,5.75,0.,1.6);b=vec3(11.2,3.95,7.55);return;}if(k<4.5){a=vec4(0.,5.1,0.,.9);b=vec3(9.6,3.2,7.);return;}if(k<5.5){a=vec4(13.9,6.45,10.15,2.);b=vec3(15.6,4.6,8.3);return;}if(k<6.5){a=vec4(2.7,0.,0.,-1.);b=vec3(3.4,0.,0.);return;}a=vec4(0.,0.,0.,-1.);b=vec3(99.,60.,60.);}`;
 export function netAsphalt() {
   const m = asphaltMaterial(), base = m.onBeforeCompile; m.onBeforeCompile = s => { base(s); const f = (a, b) => { if (!s.fragmentShader.includes(a)) throw new Error('road shader changed: ' + a.slice(0, 40)); s.fragmentShader = s.fragmentShader.replace(a, b); };
-    f('float band(float x', `${LOOK}\nfloat band(float x`); f('bool road=vR.x<50.;', 'bool road=vR.x<50.; float pk=floor(vR.z*.25+.01),pm=vR.z-pk*4.; bool gap=pm>1.5; if(gap)pm-=2.; vec4 pa;vec3 pb; look(pk,pa,pb);');
+    f('float band(float x', `${LOOK}\nfloat band(float x`); f('bool road=vR.x<50.,yard=vR.x>500.;', 'bool road=vR.x<50.,yard=vR.x>500.; float pk=floor(vR.z*.25+.01),pm=vR.z-pk*4.; bool gap=pm>1.5; if(gap)pm-=2.; vec4 pa;vec3 pb; look(pk,pa,pb);');
     f('exp(-pow((abs(abs(x)-1.85)-.95)/.42,2.)); col*=1.-.24*w;', 'max(exp(-pow((abs(abs(x)-pb.y)-.95)/.42,2.)),exp(-pow((abs(abs(x)-pb.z)-.95)/.42,2.))); col*=1.-.24*w;');
     f('float dash=vR.z>.5?1.:step(fract(s/9.),.36);', 'float lane=step(fract(s/9.),.36),dash=pm>.5?1.:lane;');
     f('float m=band(abs(x),3.75,.07)+(vR.z>.5?band(abs(x),.13,.055):band(x,0.,.075)*dash);', 'float m=0.; if(pa.x>0.)m+=band(abs(x),pa.x,.07)*(gap?step(fract(s/5.),.45):1.); if(pa.w==0.)m+=pm>.5?band(abs(x),.13,.055):band(x,0.,.075)*dash; if(pa.w>0.)m+=band(abs(x),pa.w+.32,.06); if(pa.y>0.)m+=band(abs(x),pa.y,.065)*lane; if(pa.z>0.)m+=band(abs(x),pa.z,.065)*lane;');
     f('smoothstep(4.15,5.2,abs(x)', 'smoothstep(pb.x-1.15,pb.x-.1,abs(x)'); f('road?exp(-pow((abs(abs(x)-1.85)-.95)/.45,2.)):0.', 'road?max(exp(-pow((abs(abs(x)-pb.y)-.95)/.45,2.)),exp(-pow((abs(abs(x)-pb.z)-.95)/.45,2.))):0.'); };
-  m.customProgramCacheKey = () => 'asphaltNet'; return m;
+  m.customProgramCacheKey = () => 'asphaltNet' + TIER.v; return m;
 }
 
 export class Roads {

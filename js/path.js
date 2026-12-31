@@ -55,6 +55,12 @@ export class RoadPath {
     for (let i = ci - k; i <= ci + k; i++) for (let j = cj - k; j <= cj + k; j++) for (const q of this.grid.get(this.key(i, j)) ?? []) { const dx = this.x[q] - x, dz = this.z[q] - z, w = (dx * dx + dz * dz + .5) ** -3; a += w * this.y[q]; b += w; }
     return a / b;
   }
+  // Another leg of the road on the far side of a point, as inside a hairpin: distance and height, or null. n: what nearest() gave
+  across(x, z, n, R) {
+    const c = this.cell, ci = Math.floor(x / c), cj = Math.floor(z / c), k = Math.ceil(R / c), ux = this.x[n.i] - x, uz = this.z[n.i] - z, ul = Math.hypot(ux, uz) || 1; let best = R, bi = -1;
+    for (let i = ci - k; i <= ci + k; i++) for (let j = cj - k; j <= cj + k; j++) for (const q of this.grid.get(this.key(i, j)) ?? []) { const dx = this.x[q] - x, dz = this.z[q] - z, d = Math.hypot(dx, dz); if (d < best && dx * ux + dz * uz < -.25 * d * ul) { best = d; bi = q; } }
+    return bi < 0 ? null : { d: best, y: this.y[bi] };
+  }
   // Nearest road point. d is metres to the right of the direction of travel. The returned object is reused.
   nearest(x, z, R = 48) {
     const c = this.cell, ci = Math.floor(x / c), cj = Math.floor(z / c), k = Math.ceil(R / c); let best = R * R, bi = -1;

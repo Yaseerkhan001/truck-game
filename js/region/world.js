@@ -10,10 +10,13 @@ import { Flora } from './flora.js';
 import { World } from '../world.js';
 import { Site } from '../terrain.js';
 import { RoadWorks } from '../roadworks.js';
-import { makeRockTexture, RockWalls, rockLift } from '../rock.js';
+import { slabCoords } from '../road.js';
+import { RockWalls, rockLift } from '../rock.js';
+import { Stones } from '../stones.js';
 import { SURFACES, mix, AIR, paved } from '../physics/surfaces.js';
 import { bumps } from '../physics/maths.js';
-import { U, clamp, lerp, smooth } from '../util.js';
+import { U, clamp, lerp, smooth, follow } from '../util.js';
+import { pool, show, FARTREE } from '../pool.js';
 import { FONT, ALL } from './words.js';
 
 // The road under the truck, seen as one line, for the parts of the game that think in one road
@@ -29,13 +32,13 @@ export class RegionWorld {
   async build(scene, renderer, progress) {
     const map = this.map, step = async (p, t) => { progress(p, t); await new Promise(r => setTimeout(r, 0)); };
     await step(.05, 'Drawing the road map'); this.fonts = document.fonts?.load(`700 40px ${FONT.split(',').slice(1, 3).join(',')}`, ALL).catch(() => {}); const net = this.net = new Net(map); this.path = new View(this); this.resolve(); this.nodes = Object.values(net.nodes).filter(n => n.poly);
-    await step(.12, 'Raising the Sahyadri hills'); this.group = new THREE.Group(); scene.add(this.group); makeRockTexture(); this.terrain = new Land(map, net, this.sites); this.terrain.build(this.group);
+    await step(.12, 'Raising the Sahyadri hills'); this.group = new THREE.Group(); scene.add(this.group); this.terrain = new Land(map, net, this.sites); this.terrain.build(this.group);
     await step(.35, 'Cutting the ghat road'); this.rocks = new RockWalls(this.group, this.terrain);
     await step(.48, 'Laying 34 km of road'); await Promise.race([this.fonts, new Promise(r => setTimeout(r, 2500))]); this.roads = new Roads(this); this.roads.build(this.group); this.slabs(); this.road = this.adapter();
     await step(.6, 'Painting boards in four languages'); this.street = new Street(this.roads); this.street.build(); this.works = this.humps(); this.roads.finish();
     await step(.72, 'Building Belagavi and the coast'); const B = this.buildings = new RegionBuildings(this); B.build(this.group); for (const b of B.boxes) this.put(b.x, b.z, b.r, { box: b }); for (const b of B.overs) this.put(b.x, b.z, b.r, { box: b }, this.over);
     for (const l of this.roads.lamps) if (!l[3]) this.put(l[0], l[2], 1.4, { box: { x: l[0], z: l[2], c: 1, s: 0, hw: 1.1, hd: 1.1, y0: l[1] - .1, y1: l[1] + .3, name: 'street lamp' } }, this.over);
-    await step(.84, 'Planting palms and cane'); this.terrain.bare = (x, z, m = .8) => this.bare(x, z, m); this.veg = new Flora(scene, renderer, this.terrain, null); this.veg.w = this; this.group.traverse(o => { if (o.isMesh && !o.userData.moves) { o.updateMatrixWorld(); } });
+    await step(.84, 'Planting palms and cane'); this.terrain.bare = (x, z, m = .8) => this.bare(x, z, m); await Flora.prepare(renderer, World.leaf); this.veg = new Flora(scene, renderer, this.terrain, null); this.veg.w = this; this.stones = new Stones(this.group, this.terrain, (x, z, r) => !this.bare(x, z, 3 + r), (x, z, r, y) => this.put(x, z, r, { x, z, r, y1: y }), 0); this.rocks.also = this.stones; pool(this.group, this.culled); this.group.traverse(o => { if (o.isMesh && !o.userData.moves) { o.updateMatrixWorld(); } });
   }
   // Turn the places written in the map file into distances along the roads
   resolve() {
@@ -47,7 +50,7 @@ export class RegionWorld {
   straight(r, s) { let b = 1e9, q = s; const o = {}; for (let d = -160; d <= 160; d += 10) { let k = 0; for (let e = -30; e <= 30; e += 10) k = Math.max(k, Math.abs(r.path.at(s + d + e, 0, o).k)); k += Math.abs(d) * 1e-5; if (k < b) { b = k; q = s + d; } } return q; }
   // Even out the slope beside a yard, so that its gate is level with the road
   level(r, s, half) { const P = r.path, y = P.at(s).y; for (let i = 0; i < P.N; i++) { const d = Math.abs(i * P.step - s); if (d < half + 90) { const k = clamp((d - half) / 90, 0, 1), m = k * k * (3 - 2 * k); P.y[i] = lerp(y, P.y[i], m); if (d < half + 20) P.b[i] *= clamp((d - half) / 20, 0, 1); } } }
-  slabs() { const R = this.roads, flat = R.mat.clone(); flat.onBeforeCompile = R.mat.onBeforeCompile; flat.customProgramCacheKey = R.mat.customProgramCacheKey; flat.polygonOffsetFactor = 1; flat.polygonOffsetUnits = 2; for (const s of this.sites) { const g = new THREE.BoxGeometry(s.depth, 1.2, s.half * 2, Math.ceil(s.depth / 10), 1, Math.ceil(s.half / 5)); g.setAttribute('aR', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(99), 3)); const m = R.add(g, flat); m.position.set(s.x, s.y - .6, s.z); m.rotation.y = s.yaw; this.culled.at(-1).x = s.x; this.culled.at(-1).z = s.z; } }
+  slabs() { const R = this.roads, flat = R.mat.clone(); flat.onBeforeCompile = R.mat.onBeforeCompile; flat.customProgramCacheKey = R.mat.customProgramCacheKey; flat.polygonOffsetFactor = 1; flat.polygonOffsetUnits = 2; follow(flat); for (const s of this.sites) { const g = new THREE.BoxGeometry(s.depth, 1.2, s.half * 2, Math.ceil(s.depth / 10), 1, Math.ceil(s.half / 5)); slabCoords(g, !s.fuel && !s.lane); const m = R.add(g, flat); m.position.set(s.x, s.y - .6, s.z); m.rotation.y = s.yaw; this.culled.at(-1).x = s.x; this.culled.at(-1).z = s.z; } }
   adapter() { const w = this, R = this.roads; return { get lamps() { return R.lamps; }, get surface() { return R.surface.filter(m => m.visible); }, limitAt: s => R.limitAt(w.path.r, s), railAt: (s, sd) => R.railAt(w.path.r, s, sd), solidLine: s => R.solidLine(w.path.r, s, 0) }; }
   humps() { const L = new Map(), net = this.net; for (const r of net.roads) { if (r.kind !== 'two' && r.kind !== 'street') continue; const T = r.townS.map(t => ({ ...t, half: t.half })), fake = { path: r.path, low: (s, l) => { const q = r.path.at(s, 0, this.lo ??= {}); return net.cross(r, s, l, q.b); }, terrain: { towns: T, bridgeS: r.decks[0] ? r.decks[0].at : -1e9 }, sites: this.sites.filter(s => s.road === r) }; if (r.pf.kerb || r.len < 600) continue; const W = new RoadWorks(fake); W.holes = W.holes.filter(h => h.s > r.t0 + 25 && h.s < r.len - r.t1 - 25 && !r.ghat || (r.ghat && h.s > r.t0 + 25 && h.s < r.len - r.t1 - 25 && Math.abs(r.path.at(h.s).k) < .004)); for (const k of W.cells.keys()) W.cells.set(k, W.cells.get(k).filter(h => W.holes.includes(h))); W.build(this.group); r.humps = W.humps; L.set(r, W); } const none = { h: 0, g: 0 }; return { of: r => L.get(r), along: () => none, near: () => false, hole: () => 0, update: () => { for (const w of L.values()) w.update(); }, list: L }; }
   // Bookkeeping of solids
@@ -101,7 +104,7 @@ export class RegionWorld {
   plane(x, z) { const y = this.who?.y ?? null, m = this.nodeAt(x, z, y); if (m) return { x, y: m.y - .01, z, gx: 0, gz: 0 }; const n = this.net.near(x, z, 6, y, this.lo2 ??= {}); if (!n || n.edge > 1.5) return null; const r = n.road, c = -n.b; return { x, y: n.y + this.net.cross(r, n.s, clamp(n.d, -r.hw, r.hw), n.b) - .01, z, gx: n.g * n.tx - c * n.tz, gz: n.g * n.tz + c * n.tx }; }
   show(on) { this.group.visible = on; this.veg.group.visible = on; }
   // Bring in what is near the eye. all: at once, before the picture is shown
-  stream(p, quality, all) { this.terrain.update(p, all, [420, 560, 680, 800][quality]); this.veg.update(p, quality, all); const m = Math.hypot(p.x - this.eye.x, p.z - this.eye.z); if (m < 12 && !all) return; this.eye.copy(p); const k = [.55, .8, 1, 1.25][quality]; for (const c of this.culled) c.o.visible = Math.hypot(c.x - p.x, c.z - p.z) < c.far * k; }
+  stream(p, quality, all, dist = quality + 1) { this.terrain.update(p, all, [180, 250, 560, 680, 800][dist]); this.veg.update(p, quality, all); this.veg.limit(p, FARTREE[dist]); const m = Math.hypot(p.x - this.eye.x, p.z - this.eye.z); if (m < 12 && !all) return; this.eye.copy(p); const k = [.42, .55, .8, 1, 1.25][dist]; for (const c of this.culled) { const d = Math.hypot(c.x - p.x, c.z - p.z); show(c, d < c.far * k); for (const [b, id, a, l] of c.low ?? []) b.setGeometryIdAt(id, dist < 2 && d > 190 ? l : a); } }
   update(dt) { this.time += dt; this.works.update(); for (const g of this.street.sig) { const p = this.light(g.n, g.ph); for (const k of 'ryg') g.mats[k].emissiveIntensity = k === p ? 7 : .06; } for (const g of this.street.gates ?? []) { const w = g.open ? 1 : 0; if (g.k !== w) { g.k = clamp(g.k + (w ? 1 : -1) * dt * 1.6, 0, 1); g.arm.rotation.z = -g.k * 1.45; g.box.box.open = g.k > .6; } } }
 }
 function hit(b, x, z, r) { const dx = x - b.x, dz = z - b.z, u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c, eu = u - clamp(u, -b.hw, b.hw), ev = v - clamp(v, -b.hd, b.hd), d = Math.hypot(eu, ev); if (d >= r) return null; let a = eu / (d || 1), e = ev / (d || 1), dp = r - d; if (d < 1e-4) { const px = b.hw - Math.abs(u), pz = b.hd - Math.abs(v); px < pz ? (a = Math.sign(u), e = 0, dp = px + r) : (a = 0, e = Math.sign(v), dp = pz + r); } return [a * b.c + e * b.s, -a * b.s + e * b.c, Math.min(dp, .5)]; }

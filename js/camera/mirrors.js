@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { U, clamp } from '../util.js';
 
 // Width of each picture in pixels, pictures drawn per frame, how far they reach, edge smoothing
-const QUAL = [{ w: 128, per: .5, far: 350, aa: 0 }, { w: 192, per: 1, far: 700, aa: 2 }, { w: 288, per: 2, far: 1400, aa: 4 }, { w: 432, per: 9, far: 4000, aa: 4 }];
+const QUAL = [{ w: 112, per: .34, far: 240, aa: 0 }, { w: 128, per: .5, far: 350, aa: 0 }, { w: 192, per: 1, far: 700, aa: 2 }, { w: 288, per: 2, far: 1400, aa: 4 }, { w: 432, per: 9, far: 4000, aa: 4 }];
 const RAY = Array.from({ length: 16 }, () => new THREE.Vector3()), RIM = RAY.map(() => new THREE.Vector3()), V = new THREE.Vector3(), W = new THREE.Vector3(), E = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), R3 = new THREE.Vector3(), Q = new THREE.Quaternion(), QI = new THREE.Quaternion(), M = new THREE.Matrix4(), EU = new THREE.Euler(0, 0, 0, 'YXZ');
 
 // Curved glass: a cap of a sphere, bulging towards the driver (local -z)
@@ -35,10 +35,10 @@ export class MirrorManager {
   // Make the live material for each glass of a truck. Pictures are only made once a glass is first seen
   attach(rig) { this.rig = rig; for (const f of rig.faces) { if (!f.mat) { f.mat = material(false); const u = f.mat.uniforms; u.uR.value = f.R ?? 1; u.uCam.value = f.lens ? 1 : 0; u.uDim.value = f.lens ? 1 : .9; u.uG.value.set(f.w, f.h, 1); f.age = 9; f.v = new THREE.Vector3(); f.e = new THREE.Vector3(); f.fr = new THREE.Vector4(-1, 1, -1, 1); f.q = new THREE.Quaternion(); f.b = new THREE.Matrix3(); } } this.aim(); }
   release(rig) { for (const f of rig?.faces ?? []) { f.rt?.dispose(); f.rt = null; f.ready = false; f.mat && (f.mat.uniforms.uLit.value = 0); } }
-  get level() { const m = this.prefs.all.mirQ; return m === 'auto' ? this.q : +m; }
+  get level() { return this.q; }
   // With automatic quality the pictures shrink, then come half as often, when the game runs slowly. Returns whether there was anything to save
-  ease(d) { if (this.prefs.all.mirQ !== 'auto') { this.scale = this.rate = 1; return false; } if (d > 0) { if (this.rate < 1) this.rate = Math.min(1, this.rate + .25); else this.scale = Math.min(1, this.scale + .1); return true; } if (!this.on.length) return false; if (this.scale > .61) this.scale = Math.max(.6, this.scale - .2); else if (this.rate > .5) this.rate = .5; else return false; return true; }
-  quality(q) { this.q = q; for (const f of this.rig?.faces ?? []) f.age = 9; }
+  ease(d) { if (d > 0) { if (this.rate < 1) this.rate = Math.min(1, this.rate + .25); else this.scale = Math.min(1, this.scale + .1); return true; } if (!this.on.length) return false; if (this.scale > .61) this.scale = Math.max(.6, this.scale - .2); else if (this.rate > .5) this.rate = .5; else return false; return true; }
+  quality(q, often = 1) { this.q = q; this.often = often; this.scale = this.rate = 1; for (const f of this.rig?.faces ?? []) f.age = 9; }
   size(f) { const L = QUAL[this.level], big = f.wide ? .8 : 1, w = Math.round(L.w * big), h = Math.round(w * f.h / f.w); if (f.rt && f.rt.width === w && f.rt.height === h && f.rt.samples === L.aa) return; f.rt?.dispose(); f.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: L.aa, generateMipmaps: false }); f.age = 9; f.mat.uniforms.tM.value = f.rt.texture; }
 
   // Turn every glass so that the driver sees back along the truck, then add the player's own adjustment.
@@ -71,7 +71,7 @@ export class MirrorManager {
   // Draw the glasses that need it most. Older and larger pictures go first
   draw(cam, dt, inside) {
     const r = this.renderer, rig = this.rig; rig.cab.updateWorldMatrix(true, true); const L = this.look(cam, inside), G = QUAL[this.level]; this.drawn = 0; for (const f of rig.faces) { f.age += 1; f.mat.uniforms.uE.value.copy(cam.position); if (!f.screen) f.pivot.worldToLocal(f.mat.uniforms.uE.value); }
-    if (!L.length) { this.credit = 0; return 0; } this.credit = Math.min(this.credit + Math.min(G.per, L.length) * this.rate * Math.min(1, dt * 60), Math.max(1, G.per)); /* never more often than 60 times a second */ let n = Math.floor(this.credit); if (n < 1) return 0; this.credit -= n;
+    if (!L.length) { this.credit = 0; return 0; } this.credit = Math.min(this.credit + Math.min(G.per, L.length) * (this.often ?? 1) * this.rate * Math.min(1, dt * 60), Math.max(1, G.per * (this.often ?? 1))); /* never more often than 60 times a second */ let n = Math.floor(this.credit); if (n < 1) return 0; this.credit -= n;
     L.sort((a, b) => b.age * (b.hud ? 1.5 : .25 + b.see) * b.weight - a.age * (a.hud ? 1.5 : .25 + a.see) * a.weight); n = Math.min(n, L.length);
     const auto = r.shadowMap.autoUpdate, refl = U.uReflOn.value, uh = this.uH.value, s = this.scale; r.shadowMap.autoUpdate = false; U.uReflOn.value = 0; this.begin(this.level, cam.position); rig.mirrorPass(true, this.level);
     for (let i = 0; i < n; i++) { const f = L[i]; this.size(f); if (f.useSeat) { this.cams.cams.cabin.seatEye(this.eye0); this.eye0.applyMatrix4(rig.cab.matrixWorld); } if (!this.place(f, f.useSeat ? this.eye0 : cam.position)) continue; const rt = f.rt, w = Math.max(8, Math.round(rt.width * s)), h = Math.max(8, Math.round(rt.height * s)); rt.viewport.set(0, 0, w, h); rt.scissor.set(0, 0, w, h); rt.scissorTest = s < 1; this.uH.value = h * this.cam.projectionMatrix.elements[5] / 1.8; r.setRenderTarget(rt); r.render(this.scene, this.cam); const u = f.mat.uniforms; u.uF.value.copy(f.fr); u.uB.value.copy(f.b); u.uV.value.copy(f.v); u.uS.value.set(w / rt.width, h / rt.height); u.uLit.value = 1; if (!f.ready) { f.ready = true; f.face.material = f.mat; } f.seat = f.useSeat; f.age = 0; this.drawn++; this.count++; }
