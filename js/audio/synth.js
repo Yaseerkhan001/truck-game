@@ -1,4 +1,4 @@
-// Original sounds, all calculated here: engine loops built from single combustion events, and textures such as gravel, rain on a roof,
+// Sounds that are calculated: engines of OTHER road users (the player's truck uses recordings, see truck.js), and textures such as gravel, rain on a roof,
 // insects, voices of a market. Nothing is downloaded or recorded.
 import { rng } from '../util.js';
 const TAU = Math.PI * 2;
@@ -8,9 +8,7 @@ function ring(x, sr, f, q, out, gain) { const w = TAU * Math.min(f, sr * .45) / 
 function norm(o, rms = .2) { let s = 0, m = 0; for (const v of o) m += v; m /= o.length; for (let i = 0; i < o.length; i++) { o[i] -= m; s += o[i] * o[i]; } const k = rms / Math.sqrt(s / o.length || 1); for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i] * k * 1.1) / 1.1; return o; }
 
 // How each engine and each way of running it sounds. ex: exhaust pulse, wide: its length, kn: combustion knock, mech: valve gear, pipe and body: resonances
-const V8 = { cyl: 8, pipe: [[62, 2.2, 1], [118, 2.6, .8], [205, 2.4, .45], [420, 1.8, .18]], body: [[900, 2.4, .5], [1750, 3, .34], [3100, 3, .2]] };
 export const ENGINES = {
-  load: { ...V8, ex: 1, wide: .34, kn: 1.7, mech: .16, seed: 3 }, coast: { ...V8, ex: .36, wide: .6, kn: .16, mech: .42, seed: 5 }, brake: { ...V8, ex: 1.25, wide: .13, kn: .05, mech: .2, seed: 7, pipe: [[90, 1.6, .7], [230, 1.8, 1], [480, 1.6, .7], [980, 1.6, .3]] },
   six: { cyl: 6, ex: .8, wide: .4, kn: .8, mech: .3, seed: 11, pipe: [[78, 2.2, 1], [150, 2.4, .8], [290, 2, .5]], body: [[1000, 2.2, .6], [2100, 3, .4]] },
   car: { cyl: 4, ex: .6, wide: .5, kn: .16, mech: .22, seed: 13, pipe: [[95, 2, 1], [190, 2, .8], [380, 1.6, .4]], body: [[1200, 2, .25], [2500, 2, .12]] },
   auto: { cyl: 1, stroke: 2, ex: 1, wide: .22, kn: .3, mech: .3, seed: 17, pipe: [[210, 2.4, 1], [430, 2.4, .8], [860, 2, .5]], body: [[1700, 2, .4]] },

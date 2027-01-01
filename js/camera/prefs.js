@@ -44,12 +44,14 @@ export const SHARED = {
   // Graphics live in graphics.js, which adds them to this list
   // Sound levels
   sndMaster: num('Overall volume', 0, 1, .05, .8),
-  sndEngine: num('Engine and gearbox', 0, 1.5, .05, 1, '×'),
+  sndEngine: num('Engine', 0, 1.5, .05, 1, '×', 'The upper, mechanical part of the engine recordings, and the starter'),
+  sndExh: num('Exhaust', 0, 1.5, .05, 1, '×', 'The deep part of the engine recordings, and the engine brake'),
+  sndTurbo: num('Turbocharger', 0, 1.5, .05, 1, '×'), sndGear: num('Gearbox and retarder', 0, 1.5, .05, 1, '×'), sndAir: num('Air brakes', 0, 1.5, .05, 1, '×'), sndHorn: num('Your horn', 0, 1.5, .05, 1, '×'),
   sndRoad: num('Tyres and road', 0, 1.5, .05, 1, '×'),
   sndTraffic: num('Traffic and horns', 0, 1.5, .05, 1, '×'),
   sndWorld: num('Towns, birds and water', 0, 1.5, .05, 1, '×'),
   sndWeather: num('Wind, rain and thunder', 0, 1.5, .05, 1, '×'),
-  sndCab: num('Inside the cab', 0, 1.5, .05, 1, '×', 'Wipers, relays, rain on the roof, ventilation'),
+  sndCab: num('Inside the cab', 0, 1.5, .05, 1, '×', 'Wipers, relays, rattles, rain on the roof, ventilation'),
   sndUi: num('Messages and buttons', 0, 1.5, .05, 1, '×'),
   // Mirrors
   crew: pick('Driver in the truck', 'all', [['all', 'Always'], ['out', 'From outside only'], ['off', 'Hidden']], 'The person at the wheel, with hands and arms in the cab view'),
