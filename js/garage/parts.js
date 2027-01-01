@@ -64,5 +64,5 @@ export function tune(spec, model, o = {}) {
 // Numbers for the workshop panel, worked out from the same data the driving uses
 export function facts(spec, tons = 25) {
   const c = makeConfig(spec), G = c.gearbox.list, m = spec.mass + 7000 + tons * 1000, R = c.R, top = Math.min(...G.map(g => g.r)), low = Math.max(...G.map(g => g.r)), v = 80 / 3.6, F = .0062 * (c.tyre.roll ?? 1) * m * 9.81 + .6 * (c.tractor.cda + 1.2) * v * v, T = c.engine.peak * low * c.final * c.tractor.drive * .85;
-  return { kW: c.engine.kW, hp: c.engine.kW * 1.35962, Nm: c.engine.peak, mass: spec.mass, tank: c.tank, rpm80: v / R * top * c.final * 9.5493, top: Math.min(1900 / 9.5493 / (top * c.final) * R * 3.6, 140), grade: Math.min(T / R / (m * 9.81), .45), l100: F * 1e5 / ((c.engine.eff * .87) * 42.8e6) / .835 + 3, axles: (spec.axles ?? spec.phys?.axles ?? [1, 1]).length, wb: spec.wb };
+  return { kW: c.engine.kW, hp: c.engine.kW * 1.35962, Nm: c.engine.peak, mass: spec.mass, tank: c.tank, rpm80: v / R * top * c.final * 9.5493, top: Math.min(1900 / 9.5493 / (top * c.final) * R * 3.6, 140), grade: Math.min(T / R / (m * 9.81), .45), l100: F * 1e5 / ((c.engine.eff * .87) * 42.8e6) / .835 + 3, axles: spec.axles.length, wb: spec.wb };
 }
