@@ -80,6 +80,7 @@ export class Batch {
     return this.addM(geo, mat, M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), S.set(sx, sy, sz)));
   }
   addM(geo, mat, m) {
+    if (geo.spot) { geo.spot(m); return this; }
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);

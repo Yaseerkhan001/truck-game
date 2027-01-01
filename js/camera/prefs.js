@@ -66,6 +66,7 @@ export const SHARED = {
   hookMan: flag('Couple the trailer step by step', 0, 'Legs, cables and lock are one key press each'),
   // Screen
   hud: pick('Information on the screen', 'full', [['full', 'Everything'], ['nav', 'Map and task'], ['dash', 'Speed and gear'], ['min', 'Only messages'], ['off', 'None']]),
+  keyList: flag('Shortcut keys on the screen', 1, 'On computers with a keyboard'),
 };
 
 export const TRUCK = {

@@ -1,0 +1,50 @@
+// A truck workshop beside the road: three open bays, tyres, drums and tools. Stop in front of it to have the truck repaired or to change its parts.
+import * as THREE from 'three';
+import { Depot, worker, crates, drums, extinguishers, kit } from '../depot.js';
+import { box, cyl, boxM } from '../geom.js';
+import { PART, KEYS } from '../physics/damage.js';
+import { price, word, advised, quote, service } from '../career/service.js';
+import { rs } from '../jobs.js';
+
+const tyreG = new THREE.TorusGeometry(.38, .15, 7, 16);
+export class RepairShop extends Depot {
+  build() {
+    const { s, K, r } = this, D = s.hd, H = s.half, L = 25, W = 9, z = W / 2, E = 6.2; if (!this.B.night.includes(K.warm)) this.B.night.push(K.warm); const w = t => this.word(t);
+    this.boards([['name', s.name, w('Truck workshop'), '#12395f', '#ffd23a'], ['tyre', 'Tyre works', w('Tyre works'), '#e2b01a', '#17181a'], ['elec', 'Auto electrician', w('Auto electrician'), '#1c6a3a', '#ffffff'], ['smoke', 'No smoking', w('No smoking'), '#f4f1e6', '#b01c16'], ['oil', 'Oil and filters', w('Oil and filters'), '#b3201f', '#fff3d0'], ['slow', 'Drive slowly', w('Drive slowly'), '#e2b01a', '#17181a']]);
+    const at = this.frame(0, D - z - 1); at(boxM(L, E, .2, 4), K.plain, 0, E / 2, -z); for (const e of [-1, 1]) at(boxM(.2, E, W, 4), K.plain, e * L / 2, E / 2, 0); at(box(L - .2, .04, W - .2), K.dark, 0, .05, 0); at(box(L + .1, 1, .3), K.blue, 0, E - .5, z); at(box(L + .12, .12, .34), K.yel, 0, E - 1.05, z); at(boxM(L + 1.6, .1, W + 2.4, 2), K.roof, 0, E + .12, .5, 0, .03);
+    const X = [-9, -2.6, 3.8]; for (const x of [-12.3, -5.8, .6, 7.1]) { at(boxM(.45, E - 1, .45, 4), K.conc, x, (E - 1) / 2, z); for (let q = 0; q < 4; q++) at(box(.47, .2, .47), q % 2 ? K.black : K.yel, x, .1 + q * .2, z); } for (const x of X) { at(box(1.4, .08, .2), K.warm, x, E - 1.35, z - 1.4); at(box(1.4, .08, .2), K.warm, x, E - 1.35, -z + 2); at(box(5, 1.1, .5), K.frame, x, .6, -z + .5); for (let i = 0; i < 7; i++) at(box(.1 + r() * .25, .15 + r() * .3, .2), [K.red, K.steel, K.black, K.yel][r() * 4 | 0], x - 2.2 + i * .7, 1.3, -z + .5); }
+    // First bay: a cab on stands. Second: an engine on its crane. Third: a wheel off its hub and the tyre press
+    at(box(2.2, 2.1, 1.9), K.blue, X[0], 1.95, .4); at(box(2, .8, .06), K.glass, X[0], 2.4, 1.37); at(box(2.24, .3, .2), K.frame, X[0], .95, 1.35); for (const a of [-.9, .9]) for (const b of [-.3, 1]) at(cyl(.06, .9, 6), K.yel, X[0] + a, .45, b); at(box(1.1, .9, 1.4), K.frame, X[1], 1.6, 0); at(box(.9, .3, 1.2), K.steel, X[1], 2.15, 0); for (const q of [-1, 0, 1]) at(cyl(.11, .9, 8).rotateZ(Math.PI / 2), K.steel, X[1] + .5, 1.8, q * .4); at(box(.12, 3.4, .12), K.red, X[1] - 1, 1.7, -1.1); at(box(.12, .12, 2), K.red, X[1] - .5, 3.3, -.4, .9); at(cyl(.02, 1, 5), K.black, X[1], 2.8, 0);
+    at(box(.9, 1, .9), K.red, X[2] - 1.4, .5, .2); at(tyreG, K.rubber, X[2] - 1.4, 1.15, .2, 0, Math.PI / 2); at(tyreG, K.rubber, X[2] + .8, .55, 1, .4); at(tyreG, K.rubber, X[2] + 1.8, .55, .7, -.3);
+    // Office on the right, boards on the front, tyres in piles
+    at(boxM(5, E - 1.1, .2, 4), K.lime, 9.8, (E - 1.1) / 2, z); at(box(1, 2.1, .1), K.woodD, 8.4, 1.1, z + .12); at(box(1.9, 1.2, .1), K.glass, 10.7, 1.9, z + .12); at(this.board('name', 9, 1.9), this.signM, 0, E + 1.15, z + .35); at(box(9.1, 2, .1), K.frame, 0, E + 1.15, z + .28); at(this.board('tyre', 2.9, 1), this.signM, X[2], E - .5, z + .18); at(this.board('elec', 2.9, 1), this.signM, X[0], E - .5, z + .18); at(this.board('oil', 2.9, 1), this.signM, X[1], E - .5, z + .18); at(this.board('smoke', 1.2, .5), this.signM, 10.7, 3.2, z + .12);
+    const [sx, sz] = [0, D - z - 1]; this.solid(sx, sz - .2, L / 2 + .2, z + .3, E + .3, 'workshop'); this.roof(sx, sz - 1, L / 2 + .8, z + 1.6, E - .2, E + 2.2, 'workshop roof');
+    for (const [a, n] of [[H - 2.2, 6], [H - 3.3, 4], [-H + 2, 5]]) { const p = this.frame(a, D - 6.8 + (n % 2)); for (let i = 0; i < n; i++) p(tyreG, K.rubber, (r() - .5) * .08, .15 + i * .29, 0, 0, Math.PI / 2); this.solid(a, D - 6.8 + (n % 2), .55, .55, n * .29, 'tyres'); }
+    drums(this.frame(-H + 2.4, D - 2.2), K, 6, r); this.solid(-H + 2.4, D - 2, 1.3, .8, .9, 'drums'); crates(this.frame(H - 2.6, D - 2.2), K, 3, 2, 3, r); this.solid(H - 2.6, D - 2.2, 1, .6, 1, 'crates'); extinguishers(this.frame(H - .8, D - 9.5, Math.PI / 2 * -s.side), K);
+    for (const e of [-1, 1]) { const l = D * 2 - 11, p = this.frame(e * (H - .2), 5, Math.PI / 2); p(boxM(l, 1.5, .2, 4), K.plain, 0, .75, 0); p(box(l + .1, .1, .3), K.conc, 0, 1.55, 0); this.solid(e * (H - .2), 5, .2, l / 2, 1.6, 'wall'); }
+    // Totem at the road, oil on the ground, people at work
+    const t = this.frame(H - 1.4, -D + 2); t(box(.16, 6.4, .16), K.frame, -1.2, 3.2, 0); t(box(.16, 6.4, .16), K.frame, 1.2, 3.2, 0); for (const q of [0, Math.PI]) for (const a of [0]) { t(this.board('name', 3.6, 1.5), this.signM, a, 5.6, q ? -.1 : .1, q); t(this.board('oil', 2.4, .8), this.signM, a, 4.3, q ? -.1 : .1, q); } this.solid(H - 1.4, -D + 2, 1.3, .15, 6.4, 'sign');
+    for (const x of X) { this.mark('run', -s.side * x, D - W - 8, 3.2, 12, 0); this.mark('oil', -s.side * x + (r() - .5) * 2, D - W - 3, 3); } worker(this.frame(-s.side * (X[0] + 1.9), D - z + .6, 1.2), K, { vest: K.blue, hat: K.blue, arms: 1 }); worker(this.frame(-s.side * (X[2] - .6), D - z - .2, -2), K, { vest: K.blue, hat: K.yel, arms: 1 }); for (const x of X) { const [lx, lz] = s.world(-s.side * x, D - z - 1); this.B.road.lamps.push([lx, s.y + E - 1.5, lz, 1]); } const [bx, bz] = s.world(0, -4); s.bay = { x: bx, z: bz };
+    this.b.build(this.group);
+  }
+}
+void kit;
+// The counter of the workshop: what is worn, what it costs, and the way to the parts
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), pc = v => Math.round((1 - v) * 100);
+export class Counter {
+  // o: box, truck, career, unit(), lent(), site(), closed(), shop(), paid(), sound()
+  constructor(o) { Object.assign(this, o); this.on = false; this.sel = new Set(); this.box.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b && !b.disabled) this.press(b.dataset.c, b.dataset.k); }); this.box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.close(); } }); }
+  open() { this.on = true; this.sel = this.afford(); this.note = ''; this.box.hidden = false; this.draw(); this.box.querySelector('button')?.focus(); }
+  close() { if (!this.on) return; this.on = false; this.box.hidden = true; this.closed(); }
+  worn() { const d = this.truck.dmg; return KEYS.filter(k => price(k, d.p[k]) > 0 && (k !== 'oil' || d.p[k] >= .3)); }
+  // What to tick at first: everything worn, or what the cash pays for, the worst parts first
+  afford() { const d = this.truck.dmg, W = this.worn(); if (this.lent() || this.career.v.mode === 'free') return new Set(W); const S = new Set(); let left = this.career.money; for (const k of [...W].sort((a, b) => d.p[b] - d.p[a])) { const c = price(k, d.p[k]); if (c <= left) { S.add(k); left -= c; } } return S; }
+  press(a, k) {
+    if (a === 'close') { this.close(); return; } if (a === 'shop') { this.on = false; this.box.hidden = true; this.shop(); return; } if (a === 'pick') this.sel.has(k) ? this.sel.delete(k) : this.sel.add(k); if (a === 'all') this.sel = new Set(this.worn()); if (a === 'need') this.sel = new Set(advised(this.truck.dmg)); if (a === 'none') this.sel.clear();
+    if (a === 'pay') { const d = this.truck.dmg, K = [...this.sel], q = quote(d, K), lent = this.lent(); let e = ''; if (lent) { if (!q.lines.length) e = 'Choose something first'; else { d.mend(K); this.career.spend('repair', q.total, 'Workshop'); } } else e = service(this.career, this.unit(), d, K, false, this.truck.odo); if (!e) { this.sound(); this.paid(); this.sel.clear(); } this.note = e || (lent ? 'Done. Your employer pays' : `Done. ${this.career.v.mode === 'free' ? 'Free play: nothing to pay' : rs(q.total) + ' paid'}`); } this.draw(); this.box.querySelector(`[data-c="${a}"]${k ? `[data-k="${k}"]` : ''}:not(:disabled)`)?.focus({ preventScroll: true });
+  }
+  draw() {
+    const d = this.truck.dmg, q = quote(d, [...this.sel]), C = this.career, lent = this.lent(), free = lent || C.v.mode === 'free', worn = this.worn(), y = this.box.querySelector('.cl')?.scrollTop ?? 0, all = pc(d.total);
+    this.box.innerHTML = `<div class="sheet"><header><div><h2>${esc(this.site()?.name ?? 'Truck workshop')}</h2><p>${lent ? 'This truck belongs to your employer, who pays for the work' : `You have ${rs(C.money)}`}</p></div><button class="b q" data-c="close">Back to the road</button></header><div class="cond"><b>${all}%</b><div><span>Condition of the truck</span><div class="meter"><b style="width:${all}%"></b></div></div></div>${worn.length ? `<div class="row3"><button class="b q" data-c="all">Everything</button><button class="b q" data-c="need">Only what is needed</button><button class="b q" data-c="none">Nothing</button></div><div class="cl">${worn.map(k => `<button class="ln" data-c="pick" data-k="${k}" aria-pressed="${this.sel.has(k)}"><span>${PART[k][0]}</span><i>${word(d.p[k])}, ${pc(d.p[k])}%</i><b>${rs(price(k, d.p[k]))}</b></button>`).join('')}</div>` : '<p>Nothing is worn. Good road ahead.</p>'}<p class="say" role="status">${this.note || (!free && q.lines.length && C.money < q.total ? `You need ${rs(q.total - C.money)} more. Choose fewer parts.` : worn.length && !q.lines.length ? !free && worn.every(k => price(k, d.p[k]) > C.money) ? 'Every repair here costs more than your cash. Deliver a load first.' : 'Choose the parts to repair.' : '')}</p><footer><button class="b q" data-c="shop"${lent ? ' disabled' : ''}>Parts, paint and wheels</button><button class="b" data-c="pay"${!q.lines.length || (!free && C.money < q.total) ? ' disabled' : ''}>${q.lines.length ? `Repair for ${free ? 'free' : rs(q.total)}` : 'Repair'}</button></footer></div>`; const l = this.box.querySelector('.cl'); if (l) l.scrollTop = y;
+  }
+}

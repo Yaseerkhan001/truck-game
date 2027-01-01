@@ -1,0 +1,17 @@
+// The list of shortcut keys beside the picture, for computers with a keyboard, and the switch that hides everything on the screen.
+import { keyName } from '../input.js';
+const MAC = /mac/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? ''), FN = /^F\d+$/;
+const LIST = [['Drive', [['gas', 'brake', 'left', 'right'], 'Go, brake, steer'], [['park'], 'Parking brake'], [['reverse'], 'Reverse, forward'], [['engine'], 'Engine'], [['cruise'], 'Cruise control'], [['ebrake', 'retard'], 'Engine brake, retarder']], ['Truck', [['use'], 'Load, diesel, repairs'], [['trailer'], 'Trailer on, off'], [['lights', 'high'], 'Lights, high beam'], [['indL', 'indR'], 'Indicators'], [['horn'], 'Horn'], [['wipers'], 'Wipers']], ['View', [['cam1', 'cam2', 'cam0'], 'Cameras, 1 to 0'], [['lookL', 'lookR'], 'Look left, right'], [['map'], 'Map'], [['pause'], 'Pause and settings'], [['help'], 'Show, hide this list'], [['hide'], 'Hide the interface']]];
+export const nameOf = c => { const n = keyName(c).replace(/ arrow$/, '').replace('Left Shift', 'Shift').replace('Left Alt', MAC ? 'Option' : 'Alt'); return MAC && FN.test(n) ? `fn ${n}` : n; };
+export class Shortcuts {
+  // o: box, tools (the two round buttons), input, prefs, store(), say(text, key), coarse, focus()
+  constructor(o) { Object.assign(this, o); this.box.addEventListener('click', e => { const a = e.target.closest('[data-k]')?.dataset.k; if (a === 'close') this.toggle(false); if (a === 'all') this.all(); }); this.tools.addEventListener('click', e => { const a = e.target.closest('[data-k]')?.dataset.k; if (a === 'keys') this.toggle(); if (a === 'hide') this.hide(); this.focus(); }); this.draw(); }
+  get can() { return !this.coarse && !document.body.classList.contains('touch'); }
+  draw() {
+    const I = this.input, cap = a => { const c = I.keysOf(a)?.[0]; return c ? `<kbd>${nameOf(c)}</kbd>` : ''; }; this.box.innerHTML = `<header><b>Keys</b><button data-k="close" aria-label="Hide the list of keys">×</button></header>${LIST.map(([t, ...L]) => `<h4>${t}</h4>${L.map(([A, n]) => [A.map(cap).join(''), n]).filter(q => q[0]).map(([k, n]) => `<div><span>${k}</span><i>${n}</i></div>`).join('')}`).join('')}<button class="all" data-k="all">All keys and how to change them</button>`; const t = a => { const c = I.keysOf(a)?.[0]; return c ? ` (${nameOf(c)})` : ''; }; this.tools.querySelector('[data-k=keys]').title = `Shortcut keys${t('help')}`; this.tools.querySelector('[data-k=hide]').title = `Hide or show the interface${t('hide')}`; this.show();
+  }
+  show() { const P = this.prefs.all, off = P.hud === 'off' || P.hud === 'min'; this.box.hidden = !this.can || !P.keyList || off; this.tools.querySelector('[data-k=keys]').hidden = !this.can || off; this.tools.classList.toggle('dim', off); this.tools.querySelector('[data-k=hide]').setAttribute('aria-pressed', off); }
+  toggle(v) { const P = this.prefs.all; if (P.hud === 'off' || P.hud === 'min') this.hide(); P.keyList = v ?? !P.keyList ? 1 : 0; this.show(); this.store(); this.focus(); }
+  // Everything off, and back to what was there before
+  hide() { const P = this.prefs.all; if (P.hud === 'off') P.hud = P.hudWas && P.hudWas !== 'off' ? P.hudWas : 'full'; else { P.hudWas = P.hud; P.hud = 'off'; } this.apply(); this.show(); this.store(); const c = this.input.keysOf('hide')?.[0]; if (P.hud === 'off') this.say(this.can && c ? `Interface hidden. ${nameOf(c)} brings it back` : 'Interface hidden. The eye brings it back'); }
+}

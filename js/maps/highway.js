@@ -30,5 +30,6 @@ export default {
     { id: 'mill', name: 'Kottigere Rice Mill', at: 6.26, half: 44, depth: 70, kind: 'factory' },
     { id: 'timber', name: 'Hosabetta Brick Works', at: 10.5, half: 50, depth: 74, kind: 'bricks' },
   ],
+  repairs: [{ id: 'fix1', at: .385, name: 'Nandipura Truck Works' }, { id: 'fix2', at: 4.73, name: 'Ghat View Motors' }, { id: 'fix3', at: 10.72, name: 'Hosabetta Truck Works' }],
   fuel: { name: 'Ghat View Dhaba', at: 4.5, half: 58, depth: 52 },
 };

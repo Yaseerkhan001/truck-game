@@ -25,8 +25,8 @@ export class Caster {
 // Shadow shape of a part that many groups share, such as a wheel
 export function castAs(spin, proto) { for (const m of spin.children) m.castShadow = false; const m = new THREE.Mesh(casting(proto), plain); m.castShadow = true; m.visible = false; m.userData.caster = true; spin.add(m); for (const k of all) if (k.root === spin) all.delete(k); all.add({ root: spin, m, proto, prune: true }); }
 // During the shadow pass the merged shapes are visible. The list of the main picture is made before that pass, so they never show there
-export function hookShadows(renderer) {
-  const S = renderer.shadowMap, draw = S.render; S.render = function (lights, scene, cam) { if (!lights.length) return draw.call(this, lights, scene, cam); const on = []; for (const k of all) { if (k.o?.when && !k.o.when()) continue; let r = k.root; while (r.parent && r.visible) r = r.parent; if (r !== scene) { if (k.prune && !r.isScene && !r.userData.keep && !r.parent) all.delete(k); continue; } if (k.stale) { k.bake(); k.m?.updateMatrixWorld(true); } if (k.m && !k.m.visible) { k.m.visible = true; on.push(k.m); } } draw.call(this, lights, scene, cam); for (const m of on) m.visible = false; };
+export function hookShadows(renderer, store) {
+  const S = renderer.shadowMap, draw = S.render; S.render = function (lights, scene, cam) { if (!lights.length) return draw.call(this, lights, scene, cam); const on = []; for (const k of all) { if (k.o?.when && !k.o.when()) continue; let r = k.root; while (r.parent && r.visible) r = r.parent; if (r !== scene) { if (k.prune && !r.isScene && !r.userData.keep && !r.parent) all.delete(k); continue; } if (k.stale) { k.bake(); k.m?.updateMatrixWorld(true); } if (k.m && !k.m.visible) { k.m.visible = true; on.push(k.m); } } if (store) store.render(draw, this, lights, scene, cam); else draw.call(this, lights, scene, cam); for (const m of on) m.visible = false; };
 }
 // A vehicle that is thrown away takes its shadow shapes along
 export function forget(root) { for (const k of all) { let r = k.root; while (r && r !== root) r = r.parent; if (r) { k.m?.geometry.dispose(); all.delete(k); } } }

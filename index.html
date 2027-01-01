@@ -26,6 +26,10 @@
 <link rel="modulepreload" href="js/maps/highway.js">
 <link rel="modulepreload" href="js/maps/goa.js">
 <link rel="modulepreload" href="js/world.js">
+<link rel="modulepreload" href="js/occlude.js">
+<link rel="modulepreload" href="js/life/figure.js">
+<link rel="modulepreload" href="js/life/body.js">
+<link rel="modulepreload" href="js/stored.js">
 <link rel="modulepreload" href="js/village.js">
 <link rel="modulepreload" href="js/geom.js">
 <link rel="modulepreload" href="js/depot.js">
@@ -51,6 +55,13 @@
 <link rel="modulepreload" href="js/gen/ghats.js">
 <link rel="modulepreload" href="js/gen/erode.js">
 <link rel="modulepreload" href="js/buildings.js">
+<link rel="modulepreload" href="js/garage/stop.js">
+<link rel="modulepreload" href="js/physics/damage.js">
+<link rel="modulepreload" href="js/physics/maths.js">
+<link rel="modulepreload" href="js/career/service.js">
+<link rel="modulepreload" href="js/jobs.js">
+<link rel="modulepreload" href="js/trailers/cargo.js">
+<link rel="modulepreload" href="js/trailers/defs.js">
 <link rel="modulepreload" href="js/vegetation.js">
 <link rel="modulepreload" href="js/veg/cards.js">
 <link rel="modulepreload" href="js/veg/species.js">
@@ -59,7 +70,6 @@
 <link rel="modulepreload" href="js/roadworks.js">
 <link rel="modulepreload" href="js/roadside.js">
 <link rel="modulepreload" href="js/mats.js">
-<link rel="modulepreload" href="js/physics/maths.js">
 <link rel="modulepreload" href="js/graphics.js">
 <link rel="modulepreload" href="js/camera/prefs.js">
 <link rel="modulepreload" href="js/perf.js">
@@ -86,15 +96,12 @@
 <link rel="modulepreload" href="js/physics.js">
 <link rel="modulepreload" href="js/physics/truck.js">
 <link rel="modulepreload" href="js/physics/config.js">
-<link rel="modulepreload" href="js/trailers/defs.js">
-<link rel="modulepreload" href="js/trailers/cargo.js">
 <link rel="modulepreload" href="js/physics/load.js">
 <link rel="modulepreload" href="js/physics/dynamics.js">
 <link rel="modulepreload" href="js/physics/engine.js">
 <link rel="modulepreload" href="js/physics/gearbox.js">
 <link rel="modulepreload" href="js/physics/brakes.js">
 <link rel="modulepreload" href="js/physics/assists.js">
-<link rel="modulepreload" href="js/physics/damage.js">
 <link rel="modulepreload" href="js/physics/coupling.js">
 <link rel="modulepreload" href="js/trucks/ghatraja.js">
 <link rel="modulepreload" href="js/trucks/phys/ghatraja.js">
@@ -117,6 +124,7 @@
 <link rel="modulepreload" href="js/free.js">
 <link rel="modulepreload" href="js/dock.js">
 <link rel="modulepreload" href="js/traffic.js">
+<link rel="modulepreload" href="js/life/animals.js">
 <link rel="modulepreload" href="js/traffic/sim.js">
 <link rel="modulepreload" href="js/traffic/graph.js">
 <link rel="modulepreload" href="js/traffic/people.js">
@@ -138,12 +146,11 @@
 <link rel="modulepreload" href="js/camera/head.js">
 <link rel="modulepreload" href="js/camera/collide.js">
 <link rel="modulepreload" href="js/camera/parking.js">
-<link rel="modulepreload" href="js/jobs.js">
 <link rel="modulepreload" href="js/career/core.js">
 <link rel="modulepreload" href="js/career/ledger.js">
 <link rel="modulepreload" href="js/career/office.js">
-<link rel="modulepreload" href="js/career/service.js">
 <link rel="modulepreload" href="js/ui/screens.js">
+<link rel="modulepreload" href="js/ui/shortcuts.js">
 <link rel="modulepreload" href="js/ui/map.js">
 <link rel="modulepreload" href="js/garage/shop.js">
 <link rel="modulepreload" href="js/garage/room.js">
@@ -168,6 +175,7 @@
 <div id="convoy" role="dialog" aria-label="Convoy" hidden></div><div id="tags" aria-hidden="true"></div><div id="cvbar" role="status" hidden></div><form id="cvline" hidden><input maxlength="160" autocomplete="off" aria-label="Message to the convoy" placeholder="Message to the convoy"></form>
 <div id="saves" role="dialog" aria-label="Saved games" hidden></div>
 <div id="mapv" role="dialog" aria-label="World map" hidden></div>
+<div id="svc" role="dialog" aria-label="Truck workshop" hidden></div>
 <div id="photo" role="dialog" aria-label="Photo mode" hidden></div>
 <section id="shop" aria-label="Workshop" hidden></section>
 <div id="hud" hidden>
@@ -178,14 +186,16 @@
   <div id="mon" hidden></div>
   <div id="prompt"></div>
   <div id="turn" hidden><i></i><b></b><span></span></div>
-  <canvas id="gps" width="440" height="440" aria-label="Route map"></canvas>
+  <button id="gpsb" aria-label="Open the map" title="Open the map"><canvas id="gps" width="440" height="440"></canvas></button>
   <canvas id="park" width="240" height="330" aria-label="Truck and trailer from above, with distances behind" hidden></canvas>
   <div id="clus" aria-label="Instrument cluster" hidden></div>
   <div id="steer" aria-hidden="true" hidden><i></i></div>
-  <div id="dash"><div id="limit">60</div><div id="speed"><b id="kmh">0</b><span>km/h</span></div><div id="side"><b id="gear">N</b><div class="m"><i id="fuelb"></i></div><small>Fuel</small><div class="m"><i id="dmgb"></i></div><small>Truck</small><div class="m"><i id="restb"></i></div><small>Rest</small><small id="hudx"></small></div></div>
-  <canvas id="big" width="1000" height="1000" aria-label="Map of the whole road" hidden></canvas>
+  <div id="dash"><div id="limit">60</div><div id="speed"><b id="kmh">0</b><span>km/h</span></div><div id="side"><div class="gr"><b id="gear">N</b><small id="hudx"></small></div><div class="mts"><div class="mt"><span>Fuel</span><b id="fuelp">100%</b><div class="m"><i id="fuelb"></i></div></div><div class="mt"><span>Truck</span><b id="dmgp">100%</b><div class="m"><i id="dmgb"></i></div></div><div class="mt"><span>Rest</span><b id="restp">100%</b><div class="m"><i id="restb"></i></div></div><div class="mt" id=loadm><span>Load</span><b id="loadp">100%</b><div class="m"><i id="loadb"></i></div></div></div></div></div>
   <pre id="tele" hidden></pre>
   <div id="sw" hidden><div id="swb"></div><div id="swr"></div><button id="swx">Close</button></div>
+  <div id="hk" aria-label="Shortcut keys" hidden></div>
+  <div id="cash" aria-live="off"><b></b><span></span></div>
+  <div id="tools"><button data-k="keys" aria-label="Shortcut keys"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM7 10h1M11 10h1M15 10h2M8 14h8"/></svg></button><button data-k="hide" aria-label="Hide or show the interface"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6"/></svg></button></div>
   <div id="touch"></div>
 </div>
 
@@ -208,7 +218,7 @@
     </div>
     <h2 id="omodeh">Driving experience</h2>
     <div class="seg" id="omode" role="group" aria-labelledby="omodeh"></div>
-    <div class="go"><button id="start">Start driving</button><button id="resume" class="alt" hidden>Resume</button><button id="oset" class="lite">Settings</button><button id="ofull" class="lite">Full screen</button></div>
+    <div class="go"><button id="ofull" class="lite">Full screen</button><button id="oset" class="lite">Settings</button><button id="resume" class="alt" hidden>Resume</button><button id="start">Start driving</button></div>
     <div class="go2"><button id="osleep" class="b" hidden>Sleep eight hours</button><button id="ocancel" class="b q" hidden>Cancel this job</button></div>
     <details><summary>Controls</summary><dl id="keys"></dl></details>
     </div>

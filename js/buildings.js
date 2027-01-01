@@ -1,9 +1,10 @@
-// Towns, freight yards, fuel stop and dhaba, temple, hoardings and water.
+// Towns, freight yards, fuel stop and dhaba, workshops, hoardings and water.
 import * as THREE from 'three';
 import { canvasTex, rng, U, patchMaterial } from './util.js';
 import { Batch, box, cyl, boxM, rbox } from './geom.js';
 import { signTex, std } from './road.js';
 import { Depot, FuelStop } from './depot.js';
+import { RepairShop } from './garage/stop.js';
 
 // Paint on the ground after years of tyres
 function worn(c, w, h, seed) { const r = rng(seed); for (let i = 0; i < 1500; i++) { c.fillStyle = `rgba(${96 + r() * 26 | 0},${90 + r() * 24 | 0},${80 + r() * 20 | 0},${.15 + r() * .5})`; c.fillRect(r() * w, r() * h, 1 + r() * r() * 22, 1 + r() * 4); } for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(22,20,18,${r() * .22})`; c.fillRect(r() * w, r() * h, 20 + r() * 120, 2 + r() * 8); } }
@@ -30,7 +31,7 @@ export class Buildings {
   build(group) {
     this.stuff();
     for (const t of this.terrain.towns) this.town(group, t);
-    for (const s of this.sites) if (s.kind) this.yard(group, s); else if (s.fuel) this.dhaba(group, s);
+    for (const s of this.sites) if (s.kind) this.yard(group, s); else if (s.fuel) this.dhaba(group, s); else if (s.repair) this.workshop(group, s);
     this.water(group); this.hoardings(group);
   }
   stuff() {
@@ -58,15 +59,9 @@ export class Buildings {
     for (let i = 0; i < 26; i++) { const s = t.s + (r() - .5) * 2 * t.half * .9, sd = r() < .5 ? -1 : 1; if (Math.abs(P.delta(t.s, s)) < 14) continue; const p = P.at(s, sd * (9.4 + r())), a = Math.atan2(p.tx, p.tz) + r() * .5; const y = p.y - .3, put = (g, m, lx, ly, lz, rx = 0, rz = 0) => b.add(g, m, p.x + lx * Math.cos(a) + lz * Math.sin(a), y + ly, p.z - lx * Math.sin(a) + lz * Math.cos(a), rx, a, rz);
       if (r() < .6) { for (const z of [-.62, .62]) put(new THREE.TorusGeometry(.28, .06, 6, 16).rotateY(Math.PI / 2), this.tank, 0, .34, z); put(rbox(.26, .3, .6, .1), [this.red, this.tank, this.shut][i % 3], 0, .82, .15); put(box(.24, .1, .7), this.tank, 0, .88, -.42); put(cyl(.02, .7, 5), this.steel, 0, 1.08, .52, 0, Math.PI / 2); put(box(.2, .3, .4), this.steel, 0, .48, 0); }
       else { put(box(1.1, .1, 1.9), this.wood, 0, .85, 0); for (const [x, z] of [[-.5, -.7], [.5, -.7], [-.5, .7], [.5, .7]]) put(new THREE.TorusGeometry(.26, .03, 5, 14).rotateY(Math.PI / 2), this.steel, x, .3, z); for (let q = 0; q < 14; q++) put(new THREE.IcosahedronGeometry(.13, 1), [this.brick, this.red, this.yel ??= std(0xe3a91d)][q % 3], (r() - .5) * .9, .98 + r() * .1, (r() - .5) * 1.6); put(cyl(.03, 2.2, 5), this.steel, 0, 1.7, 0); put(new THREE.ConeGeometry(1.4, .5, 10), [this.red, this.yel, this.shut][i % 3], 0, 2.9, 0); } }
-    this.temple(b, t);
     // Bunting across the road
     for (let q = -3; q <= 3; q++) { const s = t.s + q * 58 + 20, col = [0xd8431f, 0xf0b51e, 0x1f8a5b, 0xd43f7b]; for (let i = 0; i < 26; i++) { const u = i / 25, lat = (u - .5) * 24.4, p = P.at(s, lat), g = new THREE.ConeGeometry(.17, .38, 3); b.add(g, (this.bunt ??= col.map(c => std(c, .8)))[i % 4], p.x, p.y + 7.6 - 4 * 1.1 * u * (1 - u), p.z, Math.PI, Math.atan2(p.tx, p.tz)); } }
     b.build(group);
-  }
-  temple(b, t) { // generic stepped tower beside the square
-    const P = this.path, p = P.at(t.s - 2, t.lat ?? 24), a = Math.atan2(p.tx, p.tz) + Math.PI / 2, c = [std(0xe8d9b5), std(0xd98b3a), std(0x4d9a9a), std(0xc9546a), std(0xe3b33a, .35, .8)], y = p.y - .3; b.add(box(11, 5, 11), c[0], p.x, y - 1.5, p.z, 0, a); b.add(box(7, 4.4, 7), c[0], p.x, y + 3, p.z, 0, a);
-    for (let i = 0; i < 7; i++) { const w = 7.6 - i * .92; b.add(box(w, .28, w), c[4], p.x, y + 5.3 + i * 1.25, p.z, 0, a); b.add(box(w - .55, 1, w - .55), c[1 + i % 3], p.x, y + 5.9 + i * 1.25, p.z, 0, a); for (let q = -2; q <= 2; q++) for (let f = 0; f < 4; f++) { const g = f * Math.PI / 2 + a, o = q * w * .19, e = w / 2 - .2; b.add(cyl(.18 * w / 6, .95, 6, .1), c[(q + i + 5) % 4], p.x + Math.cos(g) * o + Math.sin(g) * e, y + 5.95 + i * 1.25, p.z - Math.sin(g) * o + Math.cos(g) * e); } }
-    b.add(new THREE.SphereGeometry(.95, 16, 10), c[4], p.x, y + 14.4, p.z); b.add(new THREE.ConeGeometry(.2, 1.4, 8), c[4], p.x, y + 15.8, p.z); this.solid(p.x, p.z, a, 5.6, 5.6, y + 1.2, 'temple'); this.over(p.x, p.z, a, 3.9, 3.9, y + 1, y + 9.5, 'temple'); this.over(p.x, p.z, a, 2.2, 2.2, y + 9.5, y + 16.5, 'temple');
   }
   yard(group, s) {
     const b = new Batch(), a0 = s.yaw, put = (g, m, a, y, d, ry = 0, rx = 0) => { const [x, z] = s.world(a, d); return b.add(g, m, x, s.y + y, z, rx, a0 + ry); };
@@ -79,6 +74,7 @@ export class Buildings {
     b.build(group);
   }
   dhaba(group, s) { new FuelStop(this, group, s); }
+  workshop(group, s) { new RepairShop(this, group, s); }
   hoardings(group) {
     const P = this.path, ads = [['Thunder Tyres', 'Grip for every ghat', '#c2371d', '#ffe9b0'], ['Nimbu Tonic', 'Ice cold. Every halt.', '#0f7d74', '#fff3cf'], ['Sona Cement', 'Built to stay', '#e0a21b', '#4a1410'], ['Raja Masala', 'Taste of the road', '#7b1f3f', '#ffd76a']], b = new Batch();
     [0.93, 5.35, 6.05, 7.4, 8.1, 9.45, 11.3, 12.6].forEach((k, i) => { const s = P.keyToS(k), d = i % 2 ? -1 : 1, p = P.at(s, -d * 13), [t, u, bg, fg] = ads[i % 4], m = signTex(768, 384, (c, w, h) => { c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.13)'; for (let q = 0; q < 16; q++) { c.beginPath(); c.moveTo(w * .8, h * .5); c.arc(w * .8, h * .5, 600, q * .3927, q * .3927 + .196); c.fill(); } c.fillStyle = fg; c.font = 'bold 118px "Barlow Condensed",sans-serif'; c.fillText(t, 40, 190); c.font = '600 54px "Barlow Condensed",sans-serif'; c.fillText(u, 44, 270); }), a = Math.atan2(p.tx, p.tz) + (d > 0 ? Math.PI : 0) + d * .0, y = this.terrain.height(p.x, p.z);

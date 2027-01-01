@@ -1,4 +1,5 @@
 // Goods yards: shed with docks, office, gate, weighbridge, stacked goods, worn paint on the ground. Each kind of yard gets the things of its own trade.
+import { stand, folk } from './life/figure.js';
 import * as THREE from 'three';
 import { canvasTex, rng } from './util.js';
 import { Batch, box, cyl, boxM, cbox as rbox } from './geom.js';
@@ -68,14 +69,9 @@ export function forklift(at, K, load, r) {
   if (load) { const up = (g, m, x, y, z, ...q) => at(g, m, x, y + y0 + .03, z + 1.45, ...q); pallet(up, K); sacks((g, m, x, y, z, ...q) => up(g, m, x, y + .15, z, ...q), K, 2, 1, 3, r); }
 }
 export function handtruck(at, K) { for (const x of [-.18, .18]) { at(box(.035, 1.2, .035), K.blue, x, .72, 0, 0, -.18); at(cyl(.11, .05, 10).rotateZ(Math.PI / 2), K.rubber, x * 1.25, .11, .02); } for (const y of [.35, .7, 1.05]) at(box(.36, .03, .03), K.blue, 0, y, -(y - .72) * .18); at(box(.42, .025, .26), K.blue, 0, .05, .2); }
-export function worker(at, K, o = {}) { if (library.put('prop', 'worker', at)) return; const v = o.vest ?? K.orange, w = o.walk ?? .1; for (const s of [-1, 1]) { at(box(.13, .8, .15), K.pants, s * .1, .42, s * w * .6, 0, -s * w); at(box(.11, .07, .25), K.black, s * .1, .035, s * w * 1.4 + .04); at(cyl(.045, .58, 6), K.skin, s * .27, 1.12, o.arms ? .16 : .02, 0, o.arms ? -.9 : 0, s * .1); at(cyl(.06, .26, 6), K.shirt, s * .245, 1.3, o.arms ? .03 : 0, 0, o.arms ? -.5 : 0, s * .1); } at(rbox(.4, .56, .22, .08), K.shirt, 0, 1.12, 0); at(rbox(.42, .46, .245, .08), v, 0, 1.17, 0); for (const y of [1.06, 1.24]) at(box(.43, .035, .252), K.white, 0, y, 0); at(cyl(.05, .1, 6), K.skin, 0, 1.44, 0); at(new THREE.SphereGeometry(.105, 10, 8), K.skin, 0, 1.56, .005); at(new THREE.SphereGeometry(.125, 10, 5, 0, TAU, 0, 1.5), o.hat ?? K.yel, 0, 1.58, 0); at(cyl(.15, .015, 10), o.hat ?? K.yel, 0, 1.59, .025); }
+export function worker(at, K, o = {}) { if (library.put('prop', 'worker', at)) return; stand(at, 'worker', o.act ?? (o.arms ? 'work' : o.walk ? 'text' : ['stand', 'fold', 'call'][folk.list.length % 3])); }
 // Village people: shirt and trousers or lungi, or a saree
-export function person2(at, K, o = {}) {
-  if (library.put('prop', 'person', at)) return;
-  const S = o.shirt ?? K.shirt; if (o.woman) { at(new THREE.CylinderGeometry(.14, .24, .92, 9), S, 0, .5, 0); at(new THREE.CylinderGeometry(.15, .15, .5, 8), S, 0, 1.12, 0); at(box(.12, .8, .3), S, .1, 1.05, -.02, 0, 0, .5); at(new THREE.SphereGeometry(.115, 8, 6), K.black, 0, 1.52, -.03); at(new THREE.SphereGeometry(.06, 6, 5), K.black, 0, 1.47, -.13); }
-  else { if (o.cloth) at(new THREE.CylinderGeometry(.17, .21, .74, 9), o.cloth, 0, .5, 0); for (const s of [-1, 1]) { if (!o.cloth) at(box(.13, .82, .15), K.pants, s * .1, .43, 0); at(box(.1, .06, .24), K.woodD, s * .1, .03, .04); } at(rbox(.4, .56, .22, .08), S, 0, 1.12, 0); at(new THREE.SphereGeometry(.112, 8, 6), K.black, 0, 1.585, -.02); }
-  for (const s of [-1, 1]) { at(cyl(.04, .55, 6), K.skin, s * .24, o.arms ? 1.12 : 1.02, o.arms ? .17 : .02, 0, o.arms ? -.95 : 0, s * .1); at(cyl(.058, .24, 6), S, s * .23, 1.28, o.arms ? .03 : 0, 0, o.arms ? -.5 : 0, s * .1); } at(cyl(.045, .1, 6), K.skin, 0, 1.43, 0); at(new THREE.SphereGeometry(.1, 10, 8), K.skin, 0, 1.54, .015);
-}
+export function person2(at, K, o = {}) { if (library.put('prop', 'person', at)) return; const n = folk.list.length; stand(at, o.woman ? 'woman' : o.cloth ? 'elder' : 'man', o.sit ? 'sit' : o.arms ? 'work' : o.act ?? ['stand', 'text', 'fold', 'call', 'stand'][n % 5]); }
 // Parked on its side stand, facing +z
 export function motorcycle(at0, K, c) {
   if (library.put('prop', 'motorcycle', at0)) return;

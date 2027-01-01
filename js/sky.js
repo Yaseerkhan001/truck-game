@@ -56,7 +56,7 @@ export class Sky {
     this.envScene = new THREE.Scene(); const d2 = new THREE.Mesh(geo, mat); d2.scale.setScalar(50); d2.frustumCulled = false; this.envScene.add(d2);
     this.ground = new THREE.Mesh(new THREE.CircleGeometry(40, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial()); this.ground.position.y = -1.2; this.envScene.add(this.ground);
     this.pmrem = new THREE.PMREMGenerator(renderer);
-    this.sun = new THREE.DirectionalLight(0xffffff, 4); this.sun.castShadow = true; scene.add(this.sun, this.sun.target); this.bounce = new THREE.HemisphereLight(0x000000, 0xffffff, 0); scene.add(this.bounce); this.far = new FarShade(scene);
+    this.sun = new THREE.DirectionalLight(0xffffff, 4); this.sun.castShadow = true; this.sun.userData.store = true; scene.add(this.sun, this.sun.target); this.bounce = new THREE.HemisphereLight(0x000000, 0xffffff, 0); scene.add(this.bounce); this.far = new FarShade(scene);
     const sh = this.sun.shadow; sh.mapSize.set(2048, 2048); sh.bias = -.0004; sh.normalBias = .06; sh.camera.near = 10; sh.camera.far = 700; this.setShadowSize(75);
     scene.environmentIntensity = .85; scene.fog = new THREE.FogExp2(0xffffff, .0002); this.makeRain(scene);
   }
@@ -95,7 +95,7 @@ export class Sky {
     this.phase = ((this.day0 ?? 1) + this.hour / 24) / 29.53 % 1; const ma = a + Math.PI * (1 + .16 * (this.phase * 2 - 1)), mo = this.u.uMoon.value.set(Math.cos(ma) * .8, Math.max(.16, Math.sin(ma) * .8), -.42).normalize(); this.u.uPhase.value = this.phase; this.u.uWd.value.x += dt * (.0008 + wnd.x * .00022); this.u.uWd.value.y += dt * wnd.z * .00022; const dir = sy > -.02 ? sun : (this._m ??= new THREE.Vector3()).copy(mo); if (sy > -.02) { this._d = (this._d ?? new THREE.Vector3()).copy(sun); this._d.y = Math.max(this._d.y, .06); this._d.normalize(); }
     // Steady shadows: the light turns in small steps, and the picture it takes moves by whole texels along its own axes, so edges do not crawl while the truck drives
     const want = sy > -.02 ? this._d : dir, use = this._u ??= new THREE.Vector3().copy(want); if (snap || use.dot(want) < .9999985) use.copy(want);
-    { const t = this.shadowR * 2 / L.shadow.mapSize.x, rx = this._r ??= new THREE.Vector3(), up = this._p ??= new THREE.Vector3(); rx.set(use.z, 0, -use.x).normalize(); up.crossVectors(use, rx); const a = Math.round(focus.dot(rx) / t) * t, b = Math.round(focus.dot(up) / t) * t, c = Math.round(focus.dot(use) / 4) * 4; L.target.position.set(0, 0, 0).addScaledVector(rx, a).addScaledVector(up, b).addScaledVector(use, c); L.position.copy(L.target.position).addScaledVector(use, 330); }
+    { const t = this.shadowR * 2 / L.shadow.mapSize.x, rx = this._r ??= new THREE.Vector3(), up = this._p ??= new THREE.Vector3(); rx.set(use.z, 0, -use.x).normalize(); up.crossVectors(use, rx); const fo = this.hold?.(focus) ?? focus, a = Math.round(fo.dot(rx) / t) * t, b = Math.round(fo.dot(up) / t) * t, c = Math.round(fo.dot(use) / 4) * 4; L.target.position.set(0, 0, 0).addScaledVector(rx, a).addScaledVector(up, b).addScaledVector(use, c); L.position.copy(L.target.position).addScaledVector(use, 330); }
      { const e = camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; this.far.update(dt, focus, use, this._a = { x: -e[8] / l, z: -e[10] / l }, this.veg, snap); }
     this.scene.fog.color.setRGB(...hor); this.scene.fog.density = fogNow * (.8 + (1 - day) * .4);
     this.dome.position.copy(camera.position);

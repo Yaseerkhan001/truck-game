@@ -1,5 +1,6 @@
 // A region: many roads joined by junctions, with ground, trees and buildings that are made as the truck gets near.
 // It answers the same questions as World, so the truck, cameras and effects do not know which kind of map they are on.
+import { folk } from '../life/figure.js';
 import * as THREE from 'three';
 import { still } from '../render.js';
 import { Net } from '../net/net.js';
@@ -31,11 +32,12 @@ class View {
 export class RegionWorld {
   constructor(map) { this.map = map; this.time = 0; this.hash = new Map(); this.over = new Map(); this.culled = []; this.onHit = () => {}; this.who = null; this.tall = 4.2; this.region = true; this.eye = new THREE.Vector3(1e9, 0, 0); }
   async build(scene, renderer, progress) {
+    folk.list = this.folk = [];
     const map = this.map, step = async (p, t) => { progress(p, t); await new Promise(r => setTimeout(r, 0)); };
     await step(.05, 'Drawing the road map'); this.fonts = document.fonts?.load(`700 40px ${FONT.split(',').slice(1, 3).join(',')}`, ALL).catch(() => {}); const net = this.net = new Net(map); this.path = new View(this); this.resolve(); this.nodes = Object.values(net.nodes).filter(n => n.poly);
     await step(.12, 'Raising the Sahyadri hills'); this.group = still(new THREE.Group()); scene.add(this.group); this.terrain = new Land(map, net, this.sites); this.terrain.build(this.group);
     await step(.35, 'Cutting the ghat road'); this.rocks = new RockWalls(this.group, this.terrain);
-    await step(.48, 'Laying 34 km of road'); await Promise.race([this.fonts, new Promise(r => setTimeout(r, 2500))]); this.roads = new Roads(this); this.roads.build(this.group); this.slabs(); this.road = this.adapter();
+    await step(.48, `Laying ${Math.round(this.net.roads.reduce((a, r) => a + r.len, 0) / 1000)} km of road`); await Promise.race([this.fonts, new Promise(r => setTimeout(r, 2500))]); this.roads = new Roads(this); this.roads.build(this.group); this.slabs(); this.road = this.adapter();
     await step(.6, 'Painting boards in four languages'); this.street = new Street(this.roads); this.street.build(); this.works = this.humps(); this.roads.finish();
     await step(.72, 'Building Belagavi and the coast'); const B = this.buildings = new RegionBuildings(this); B.build(this.group); for (const b of B.boxes) this.put(b.x, b.z, b.r, { box: b }); for (const b of B.overs) this.put(b.x, b.z, b.r, { box: b }, this.over);
     for (const l of this.roads.lamps) if (!l[3]) this.put(l[0], l[2], 1.4, { box: { x: l[0], z: l[2], c: 1, s: 0, hw: 1.1, hd: 1.1, y0: l[1] - .1, y1: l[1] + .3, name: 'street lamp' } }, this.over);
@@ -44,7 +46,7 @@ export class RegionWorld {
   // Turn the places written in the map file into distances along the roads
   resolve() {
     const net = this.net, map = this.map, side = map.driveSide; this.sites = []; const put = (o, extra) => { const r = net.byId[o.road], s = o.f > 1 ? o.f : r.len * o.f, sd = o.side ?? side; this.level(r, s, o.half + 8); const S = new Site(r.path, { near: r.hw - .7, ...o, ...extra, s, side: sd }); S.road = r; S.y = r.path.at(s).y + net.cross(r, s, r.hw, 0) - .02; this.sites.push(S); return S; };
-    this.depots = map.depots.map(d => put(d)); this.fuels = map.fuels.map(f => put({ ...f, side: f.side }, { fuel: true })); for (const s of this.sites) { s.pump = { x: s.x, z: s.z }; }
+    this.depots = map.depots.map(d => put(d)); this.fuels = map.fuels.map(f => put({ ...f, side: f.side }, { fuel: true })); this.repairs = (map.repairs ?? []).map(f => put({ half: 19, depth: 34, ...f }, { repair: true })); for (const s of this.sites) { s.pump = { x: s.x, z: s.z }; }
     for (const r of net.roads) { r.townS = (r.towns ?? []).map(t => ({ ...t, s: r.len * t.f })); r.urbanS = (r.urban ? [r.urban] : []).map(([a, b]) => [Math.max(r.t0 + 4, a * r.len), Math.min(r.len - r.t1 - 4, b * r.len)]); for (const t of r.townS) r.urbanS.push([t.s - t.half, t.s + t.half]); r.lampS = r.urbanS.map(q => [...q]); r.pullS = (r.pulls ?? []).map((f, i) => { const s = this.straight(r, r.len * f), sd = i % 2 ? 1 : -1; put({ road: r.id, f: s, side: sd, half: 24, depth: 6.4, near: r.hw - .7, lane: true, pull: true, name: '' }); return { s, side: sd }; }); }
     this.rows = null;
   }
@@ -110,7 +112,7 @@ export class RegionWorld {
   plane(x, z) { const y = this.who?.y ?? null, m = this.nodeAt(x, z, y); if (m) return { x, y: m.y - .01, z, gx: 0, gz: 0 }; const n = this.net.near(x, z, 6, y, this.lo2 ??= {}); if (!n || n.edge > 1.5) return null; const r = n.road, c = -n.b; return { x, y: n.y + this.net.cross(r, n.s, clamp(n.d, -r.hw, r.hw), n.b) - .01, z, gx: n.g * n.tx - c * n.tz, gz: n.g * n.tz + c * n.tx }; }
   show(on) { this.group.visible = on; this.veg.group.visible = on; }
   // Bring in what is near the eye. all: at once, before the picture is shown
-  stream(p, quality, all, dist = quality + 1) { this.terrain.update(p, all, [180, 250, 560, 680, 800][dist]); if (all) this.veg.warm = false; this.veg.update(p, quality, all); this.veg.limit(p, FARTREE[dist]); const m = Math.hypot(p.x - this.eye.x, p.z - this.eye.z); if (m < (this.coarse ? 26 : 12) && !all) return; this.eye.copy(p); const k = [.42, .55, .8, 1, 1.25][dist]; for (const c of this.culled) { const d = Math.hypot(c.x - p.x, c.z - p.z); show(c, d < c.far * k); for (const [b, id, a, l] of c.low ?? []) b.setGeometryIdAt(id, dist < 2 && d > 190 ? l : a); } }
+  stream(p, quality, all, dist = quality + 1) { this.terrain.update(p, all, [180, 250, 560, 680, 800][dist]); if (all) this.veg.warm = false; this.veg.update(p, quality, all); this.veg.limit(p, FARTREE[dist]); const m = Math.hypot(p.x - this.eye.x, p.z - this.eye.z), up = Math.abs(p.y - this.eye.y) > 2.5; if (m < 9 && !up && !all) { if (this.terrain.swapped && this.hz) this.terrain.hide(this.hz); return; } this.eye.copy(p); const H = this.hz ??= this.terrain.horizon(); H.look(p.x, p.y, p.z); this.terrain.hide(H); const k = [.42, .55, .8, 1, 1.25][dist]; for (const c of this.culled) { const d = Math.hypot(c.x - p.x, c.z - p.z); show(c, d < c.far * k && !(d > 130 && !c.live && H.covers(c))); for (const [b, id, a, l] of c.low ?? []) b.setGeometryIdAt(id, dist < 2 && d > 190 ? l : a); } }
   update(dt) { this.time += dt; this.works.update(); for (const g of this.street.sig) { const p = this.light(g.n, g.ph); for (const k of 'ryg') g.mats[k].emissiveIntensity = k === p ? 7 : .06; } for (const g of this.street.gates ?? []) { const w = g.open ? 1 : 0; if (g.k !== w) { g.k = clamp(g.k + (w ? 1 : -1) * dt * 1.6, 0, 1); g.arm.rotation.z = -g.k * 1.45; g.arm.updateMatrixWorld(); g.box.box.open = g.k > .6; } } }
 }
 function hit(b, x, z, r) { const dx = x - b.x, dz = z - b.z, u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c, eu = u - clamp(u, -b.hw, b.hw), ev = v - clamp(v, -b.hd, b.hd), d = Math.hypot(eu, ev); if (d >= r) return null; let a = eu / (d || 1), e = ev / (d || 1), dp = r - d; if (d < 1e-4) { const px = b.hw - Math.abs(u), pz = b.hd - Math.abs(v); px < pz ? (a = Math.sign(u), e = 0, dp = px + r) : (a = 0, e = Math.sign(v), dp = pz + r); } return [a * b.c + e * b.s, -a * b.s + e * b.c, Math.min(dp, .5)]; }
