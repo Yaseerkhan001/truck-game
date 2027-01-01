@@ -1,10 +1,13 @@
-// The sound of the player's own truck, and nothing else: no weather, nature, traffic, other players or menu tones, by request. One listener sits in the camera. The physics decide what is heard:
+// The sound of the player's own truck and, softly, of other vehicles. No weather, nature, horns of others or menu tones, by request. One listener sits in the camera. The physics decide what is heard:
 // engine speed and load, boost, gears, tyre slip and surface, brake pressure, bumps. All sounds are calculated in audio/synth.js.
 import { clamp, lerp, smooth } from './util.js';
 import { engineLoop, hornLoop, starterLoop, gearLoop, noise, grains, echo } from './audio/synth.js';
 
-const BANDS = [620, 860, 1180, 1580, 2050], BUSES = { engine: 'sndEngine', tyre: 'sndRoad', cabin: 'sndCab' }, OUT = ['engine', 'tyre'];
-const MAXSHOT = 28, SPEED = 343;
+const BANDS = [620, 860, 1180, 1580, 2050], BUSES = { engine: 'sndEngine', tyre: 'sndRoad', traffic: 'sndTraffic', cabin: 'sndCab' }, OUT = ['engine', 'tyre', 'traffic'];
+const VOICES = 5, MAXSHOT = 28, SPEED = 343;
+// Which engine a road user has, and loudness
+const KIND = { car: ['car', .5], suv: ['car', .6], sports: ['car', .9], van: ['car', .7], pickup: ['car', .7], ambulance: ['car', .7], police: ['car', .7], auto: ['auto', .55], bike: ['bike', .6], scooter: ['auto', .4], bus: ['six', 1.1], coach: ['six', 1.1], lorry: ['six', 1.2], tanker: ['six', 1.2], artic: ['six', 1.3], fire: ['six', 1.2], farm: ['six', .8] };
+
 export class Sound {
   constructor() { this.vol = .8; this.lv = {}; this.shots = 0; this.count = {}; this.last = {}; this.t = 0; this.lp = null; this.lv0 = [0, 0, 0]; this.said = {}; }
   // ctx: only for tests, an offline context
@@ -13,7 +16,7 @@ export class Sound {
     const buf = (...L) => { const b = c.createBuffer(L.length, L[0].length, sr); L.forEach((d, i) => b.copyToChannel(d, i)); return b; }, G = (v = 1, to) => { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }, F = (type, f, q = .7, to) => { const l = c.createBiquadFilter(); l.type = type; l.frequency.value = f; l.Q.value = q; if (to) l.connect(to); return l; }; this.G = G; this.F = F;
     const B = this.B = { white: buf(noise(sr, 2.1, 'white', 1)), pink: buf(noise(sr, 5.1, 'pink', 2)), brown: buf(noise(sr, 5.1, 'brown', 3)), gravel: buf(grains(sr, 2, 520, 700, 4200, .25, 4, .006)) };
     // Mix: outside sounds pass through the cab, inside sounds do not. The limiter keeps loud moments clean
-    this.limit = c.createDynamicsCompressor(); Object.entries({ threshold: -9, knee: 8, ratio: 12, attack: .004, release: .18 }).forEach(([k, v]) => this.limit[k].value = v); { const sh = c.createWaveShaper(), n = 1025, k = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1), a = Math.abs(x); k[i] = Math.sign(x) * (a < .7 ? a : .7 + .28 * Math.tanh((a - .7) / .28)); } sh.curve = k; this.limit.connect(sh).connect(c.destination); } this.m = G(this.vol, this.limit); this.play = G(1, this.m); this.skinG = G(1, this.play); this.boom = F('peaking', 78, .8, this.skinG); this.skin = F('lowpass', 20000, .5, this.boom); this.rev = c.createConvolver(); this.rev.buffer = buf(...echo(sr, 1.9)); this.revG = G(0, this.skin); this.rev.connect(this.revG); this.bus = {}; for (const k in BUSES) { this.bus[k] = G(1, OUT.includes(k) ? this.skin : this.play); if (k === 'engine' || k === 'tyre') this.bus[k].connect(this.rev); }
+    this.limit = c.createDynamicsCompressor(); Object.entries({ threshold: -9, knee: 8, ratio: 12, attack: .004, release: .18 }).forEach(([k, v]) => this.limit[k].value = v); { const sh = c.createWaveShaper(), n = 1025, k = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1), a = Math.abs(x); k[i] = Math.sign(x) * (a < .7 ? a : .7 + .28 * Math.tanh((a - .7) / .28)); } sh.curve = k; this.limit.connect(sh).connect(c.destination); } this.m = G(this.vol, this.limit); this.play = G(1, this.m); this.skinG = G(1, this.play); this.boom = F('peaking', 78, .8, this.skinG); this.skin = F('lowpass', 20000, .5, this.boom); this.rev = c.createConvolver(); this.rev.buffer = buf(...echo(sr, 1.9)); this.revG = G(0, this.skin); this.rev.connect(this.revG); this.bus = {}; for (const k in BUSES) { this.bus[k] = G(1, OUT.includes(k) ? this.skin : this.play); if (k === 'engine' || k === 'tyre' || k === 'traffic') this.bus[k].connect(this.rev); }
     const loop = this.loop = (b, to, rate = 1, at = 0) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; s.connect(to); s.start(0, at % b.duration); return s; }, bed = (b, type, f, q, bus, rate = 1) => { const g = G(0, bus), l = F(type, f, q, g); return { s: loop(b, l, rate, Math.random()), fl: l, g }; }; this.bed = bed;
     const pan = this.pan = (to, ref = 7, max = 500, ears = false) => { const p = c.createPanner(); p.panningModel = ears ? 'HRTF' : 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1; p.maxDistance = max; p.connect(to); return p; };
     // Engine: loops for four speeds, each under load, coasting and engine braking. They are crossfaded, never switched
@@ -24,6 +27,7 @@ export class Sound {
     this.tyres = [0, 1].map(() => { const p = pan(this.bus.tyre, 6), g = G(1, p); return { p, roll: bed(B.brown, 'lowpass', 500, .4, g), hum: bed(B.pink, 'bandpass', 760, .9, g), wet: bed(B.white, 'highpass', 2600, .4, g), loose: bed(B.gravel, 'highpass', 300, .4, g), deck: bed(B.brown, 'bandpass', 150, 3, g), skid: bed(B.pink, 'bandpass', 950, 7, g) }; });
     this.hvac = bed(B.pink, 'lowpass', 900, .4, this.bus.cabin); this.wipe = bed(B.pink, 'bandpass', 1300, 1.6, this.bus.cabin);
     this.hoP = pan(this.bus.engine, 13, 600, true); this.hoP.connect(this.rev); this.horn = [262, 330, 392, 523].map(f => { const g = G(0, this.hoP); g.s = loop(buf(hornLoop(sr, f)), g); return g; });
+    this.E = Object.fromEntries(['six', 'car', 'auto', 'bike'].map(k => [k, buf(engineLoop(sr, k, { six: 1300, car: 2200, auto: 3200, bike: 3400 }[k], 16))])); this.voices = Array.from({ length: VOICES }, () => { const p = pan(this.bus.traffic, 5, 500, true), g = G(0, p), l = F('lowpass', 1500, .5, g), n = bed(B.pink, 'bandpass', 700, .5, p); return { p, g, l, n, q: null, s: null, k: '' }; });
     if (!ctx) document.addEventListener('visibilitychange', () => { if (document.hidden) c.suspend?.(); else if (this.on) c.resume?.(); }); this.on = true; this.levels();
   }
   // Volume settings: master and one level for each group
@@ -60,6 +64,14 @@ export class Sound {
     // Horn: tap for a two note blast, hold for a rolling pattern
     if (inp?.horn) this.ht = (this.ht ?? 0) + dt; else this.ht = 0; const hn = this.ht ? (this.ht < .32 ? [0, 2] : [[0, 2], [1, 3], [0, 2], [1, 2], [0, 3], [1, 2]][Math.floor((this.ht - .32) / .15) % 6]) : []; this.put(this.hoP, t.x + s * 3, t.y + 3.2, t.z + k * 3); this.horn.forEach((g, j) => { const on = hn.includes(j); if (on && !g.on && g.s.playbackRate.setValueAtTime) { const R = g.s.playbackRate, n0 = now; R.cancelScheduledValues(n0); R.setValueAtTime(.955, n0); R.linearRampToValueAtTime(1, n0 + .07); } g.on = on; S(g.gain, on ? .8 : 0, on ? .018 : .035); });
    
+    this.others(o.traffic, dt, S, t);
+  }
+  // Other vehicles: engine and tyres of the nearest ones, soft and with distance. No horns and no sirens, by request. A queue of standing vehicles only murmurs
+  others(F, dt, S, t) {
+    if (!F?.list) return; const kd = q => (q.d?.kind ?? q.kind)?.id, l = this.lp, dist = q => Math.hypot(q.x - l[0], q.z - l[2]) - (this.voices.some(v => v.q === q) ? 9 : 0); const near = (F.guests ? [...F.list, ...F.guests] : F.list).filter(q => !(q.parked && q.v < .1) && KIND[kd(q)]).map(q => [dist(q), q]).filter(q => q[0] < 110).sort((a, b) => a[0] - b[0]).slice(0, VOICES).map(q => q[1]);
+    for (const v of this.voices) if (v.q && !near.includes(v.q)) { v.q = null; S(v.g.gain, 0, .08); S(v.n.g.gain, 0, .08); v.idle = .3; } for (const q of near) if (!this.voices.some(v => v.q === q)) { const v = this.voices.find(v => !v.q && !(v.idle > 0)); if (v) { v.q = q; const id = KIND[kd(q)][0]; if (v.k !== id) { v.s?.stop(); v.s?.disconnect(); v.s = this.loop(this.E[id], v.l, 1, Math.random()); v.k = id; } } }
+    for (const v of this.voices) { if (v.idle > 0) v.idle -= dt; const q = v.q; if (!q) continue; const K = KIND[kd(q)], a = Math.max(0, q.a ?? 0), D = q.L?.at?.(q.s), vx = Math.sin(q.yaw ?? 0) * q.v, vz = Math.cos(q.yaw ?? 0) * q.v, dp = this.doppler(q.x, q.y ?? 0, q.z, vx, vz), top = [4, 8, 13, 19, 40].find(x => q.v < x) ?? 40, lo = { 4: 0, 8: 4, 13: 8, 19: 13, 40: 19 }[top]; const r = lerp(.62, 1.25, clamp((q.v - lo) / (Math.min(top, 28) - lo), 0, 1)) * (q.v < .3 ? .7 : 1); this.put(v.p, q.x, (q.y ?? 0) + 1, q.z); if (v.s) S(v.s.playbackRate, r * dp, .12); S(v.g.gain, K[1] * (.05 + .12 * smooth(.3, 6, q.v) + .16 * clamp(a, 0, 1.2) + Math.min(q.v, 25) * .003), .25); S(v.l.frequency, 700 + 1100 * clamp(a, 0, 1) + q.v * 30, .2); S(v.n.g.gain, clamp(q.v / 22, 0, 1.2) ** 1.6 * .5 * Math.min(K[1], 1), .1); S(v.n.fl.frequency, 500 + q.v * 26, .1);
+    }
   }
   tick(k) { this.count[k] = (this.count[k] ?? 0) + 1; }
   // One short sound from noise. at: delay in seconds, pos: place in the world
