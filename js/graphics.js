@@ -14,6 +14,7 @@ export const GFX = {
   gCap: pick('Frame limit', '60', [['30', '30'], ['45', '45'], ['60', '60'], ['0', 'As fast as the screen']], 'Fewer frames keep the phone cooler. The game picks the nearest rate your screen can show evenly'),
   gAdapt: flag('Adaptive graphics quality', 1, 'Lowers the picture for a while when the game runs slowly, and raises it again. Your choice stays saved'),
   gFps: flag('Show frames per second', 0),
+  gMon: flag('Performance monitor', 0, 'For developers: what each part of a frame costs. Also on the key End'),
   gDyn: flag('Dynamic 3D resolution', 1, 'Draws the world with fewer dots when it gets slow. Text and buttons stay sharp'),
   gMax: num('3D resolution', .5, 3, .05, 1.6, '×', 'Dots for each unit of the screen'),
   gMin: num('Lowest 3D resolution', .5, 1, .05, .7, '×', 'How far the dynamic resolution may go down, as a part of the 3D resolution'),
@@ -34,7 +35,7 @@ export const GFX = {
   gBloom: num('Glow of lights', 0, 2, .1, 1, '×'), gSharp: num('Sharpening', 0, 1, .05, .3),
 };
 Object.assign(SHARED, GFX); // saved, restored and cancelled together with the camera settings
-const KEYS = Object.keys(GFX).filter(k => !['gPre', 'gAdapt', 'gFps'].includes(k)), ROWK = ['gCap', 'gMax', 'gMin', 'gTex', 'gDetail', 'gModel', 'gShadow', 'gFar', 'gMir', 'gMirHz', 'gRefl', 'gVeg', 'gDist', 'gCars', 'gPart', 'gAA', 'gAO', 'gMist', 'gBloom', 'gSharp'];
+const KEYS = Object.keys(GFX).filter(k => !['gPre', 'gAdapt', 'gFps', 'gMon'].includes(k)), ROWK = ['gCap', 'gMax', 'gMin', 'gTex', 'gDetail', 'gModel', 'gShadow', 'gFar', 'gMir', 'gMirHz', 'gRefl', 'gVeg', 'gDist', 'gCars', 'gPart', 'gAA', 'gAO', 'gMist', 'gBloom', 'gSharp'];
 const T = (...v) => ({ gDyn: 1, ...Object.fromEntries(ROWK.map((k, i) => [k, GFX[k].list ? String(v[i]) : v[i]])) });
 //              cap   max   min  tex  det mod shad far mir hz   refl veg dist cars part aa ao mist bloom sharp
 const PRE = {
@@ -63,7 +64,7 @@ export function migrate(all = {}, q = 1) {
 export class Graphics {
   // o: { prefs, apply(E, changed), say(text), mirrors(d) -> whether anything changed, store(), hint: last Auto step }
   constructor(o) {
-    Object.assign(this, o); this.meter = new Meter(); this.k = 1; this.down = 0; this.cool = 0; this.wait = 60; this.calm = 0; this.miss = 0; this.pin = null; this.eff = {}; this.hz = 60; this.hot = ''; this.low = false; this.step = clamp(this.hint ?? START, 0, TOP); this.list = []; this.battery(); this.pressure();
+    Object.assign(this, o); this.meter = new Meter(); this.k = 1; this.down = 0; this.cool = 0; this.wait = 60; this.calm = 0; this.miss = 0; this.pin = null; this.eff = {}; this.hz = 60; this.hot = ''; this.low = false; this.step = clamp(this.hint ?? START, 0, TOP); this.list = []; this.cut0(); this.battery(); this.pressure();
   }
   get all() { return this.prefs.all; }
   get preset() { return this.pin?.p ?? this.all.gPre; }
@@ -76,14 +77,24 @@ export class Graphics {
     if (!(p in PRESET)) return; const A = this.all, was = this.preset; this.pin = fixed ? { p } : null; if (fixed) { this.fresh(); return; }
     if (p === 'custom' && was !== 'custom') for (const q of KEYS) A[q] = this.want(q); if (was !== p) { if (p === 'custom') A.gAdapt = 0; else if (was === 'custom') A.gAdapt = 1; if (p === 'auto') this.step = START; } A.gPre = p; this.fresh();
   }
-  fresh() { this.k = 1; this.down = 0; this.calm = this.miss = 0; this.wait = 60; this.cool = 6; this.meter.cut(); this.update(); }
+  fresh() { this.k = 1; this.down = 0; this.cut0?.(); this.calm = this.miss = 0; this.wait = 60; this.cool = 6; this.meter.cut(); this.update(); }
+  // Temporary savings, mildest first. g: for the graphics chip (refl 0 to 2, mist, shadow), c: for the processor, 0 to 5. They never touch what the player chose
+  cut0() { this.g = { refl: 0, mist: 0, shadow: 0 }; this.c = 0; this.pages = 0; }
+  // Graphics chip too slow: reflection, mirrors, light beams, shadows. The resolution of the picture comes after these. Only what is on the screen now can save anything
+  easeGpu() { const E = this.eff, g = this.g, on = this.uses?.() ?? {}; if (E.gRefl && g.refl < 2 && on.refl) { g.refl++; return true; } if (this.easeMir?.(-1)) return true; if (E.gMist && !g.mist && on.mist) { g.mist = 1; return true; } if (E.gShadow > 0 && !g.shadow) { g.shadow = 1; return true; } return false; }
+  // Back again in the opposite order
+  backGpu() { const g = this.g; if (g.shadow) { g.shadow = 0; return true; } if (g.mist) { g.mist = 0; return true; } if (this.mirDown?.()) return !!this.easeMir(1); if (g.refl) { g.refl--; return true; } return false; }
+  // Processor too slow: far traffic thinks less often, things are hidden and shown in larger steps, less land is prepared per frame, small screens are painted less often, and last fewer vehicles and a shorter view. The resolution stays
+  get saving() { const g = this.g; return g.refl || g.mist || g.shadow || this.c || !!this.mirDown?.(); }
+  // What a frame is waiting for: 'page', 'chip', or '' when neither is busy for most of it
+  bound(load, budget, avg) { const c = load.cpu * budget, g = load.gpu == null ? null : load.gpu * budget; if (c > avg * .78 && (g == null || c >= g)) return 'page'; if (g == null) return 'chip'; return g > avg * .7 ? 'chip' : ''; }
   get adapts() { return !this.pin && (this.auto || !!this.all.gAdapt); }
   // The level that really runs: Auto's step or the preset, less the temporary steps down
   level() { const p = this.preset; if (p === 'custom') return null; const i = LADDER.indexOf(p === 'auto' ? STEPS[this.step][0] : p); return LADDER[Math.max(p === 'saver' ? 0 : Math.min(1, i), i - this.down)]; }
   // Work out what runs now and hand over only what differs
   update() {
     const p = this.level(), E = {}; for (const k in PRE.low) E[k] = p ? (k === 'gCap' ? this.want(k) : PRE[p][k]) : this.all[k]; let cap = +E.gCap; if (this.low) { Object.assign(E, { gMax: Math.min(E.gMax, 1), gShadow: '0', gMir: '0', gCars: Math.min(E.gCars, 6) }); cap = 30; }
-    const top = p || this.low ? Math.min(devicePixelRatio, E.gMax) : +E.gMax; E.cap = cap; E.goal = Math.min(p && !this.low ? (this.auto ? cap || 60 : GOAL[p]) : cap || 60, cap || 1e3); E.pr = Math.max(.3, Math.round(top * (E.gDyn && !this.pin ? Math.max(+E.gMin, this.k) : 1) * 40) / 40); E.name = p ? PRESET[p] : 'Custom'; for (const k of ['gDetail', 'gModel', 'gShadow', 'gMir', 'gRefl', 'gVeg', 'gDist', 'gPart', 'gAA', 'gTex', 'gMirHz']) E[k] = +E[k];
+    const top = p || this.low ? Math.min(devicePixelRatio, this.low ? E.gMax : Math.max(E.gMax, this.pages)) : +E.gMax; E.cap = cap; { /* savings for now */ const g = this.g, low = k => p ? PRE[LADDER[Math.max(0, LADDER.indexOf(p) - 1)]][k] : null; E.reflK = [1, .75, .55][g.refl]; E.reflN = g.refl > 1 ? 2 : 1; E.mistK = g.mist ? .6 : 1; E.soft = g.shadow; E.save = this.c; if (this.c > 4 && p) for (const k of ['gCars', 'gDist', 'gMir']) E[k] = +E[k] > +low(k) ? low(k) : E[k]; } E.goal = Math.min(p && !this.low ? (this.auto ? cap || 60 : GOAL[p]) : cap || 60, cap || 1e3); E.pr = Math.max(.3, Math.round(top * (E.gDyn && !this.pin ? Math.max(+E.gMin, this.k) : 1) * 40) / 40); E.name = p ? PRESET[p] : 'Custom'; for (const k of ['gDetail', 'gModel', 'gShadow', 'gMir', 'gRefl', 'gVeg', 'gDist', 'gPart', 'gAA', 'gTex', 'gMirHz']) E[k] = +E[k];
     E.blur = this.all.blur; E.post = E.gAA > 0 || E.gAO > 0 || E.gMist > 0 || E.gBloom > 0 || E.gRefl > 0 || E.gSharp > 0 || E.blur > 0; const ch = new Set(Object.keys(E).filter(k => E[k] !== this.eff[k])); if (ch.size) { this.eff = E; this.apply(E, ch); }
   }
   // Frame limit that the screen can show evenly: every frame, every second one, every third one
@@ -98,14 +109,15 @@ export class Graphics {
   frame(ms, cpu, driving) {
     const M = this.meter; if (!driving || document.hidden) { M.cut(); return; } M.add(ms, cpu); if (!this.adapts || !M.tick(ms)) return; const dt = M.span, E = this.eff, goal = Math.min(E.goal, this.rate), budget = 1000 / goal, p95 = M.p95(5), load = M.load(5, budget); this.cool -= dt; if (this.cool > 0 || p95 == null) return;
     const slow = p95 > budget * 1.1 && M.mean(5) > budget * 1.03 || this.hot === 'critical'; if (slow) { this.calm = 0; this.miss += dt; } else { this.miss = Math.max(0, this.miss - dt); this.calm = this.hot === 'serious' ? 0 : this.calm + dt; } // a busy processor is no reason to lower, but one to stay
-    const kmin = E.gDyn ? +E.gMin : 1, avg = M.mean(5), pageBound = load.cpu > .8;
-    if (slow) { // smaller picture first, then lighter mirrors, then the next lower level
-      if (this.miss < 2.5) return; if (this.k > kmin + .01 && !pageBound) { this.k = Math.max(kmin, this.k * clamp(Math.sqrt(budget / avg), .75, .93)); this.fail(); this.update(); this.settle(3); return; }
-      if (this.easeMir?.(-1)) { this.fail(); this.settle(2); return; } if (this.miss < 5) return; if (this.preset === 'custom') return; const was = this.level(); if (this.auto) { if (this.step > 0) { this.fail(true); this.step--; } } else this.down++; if (this.level() === was && !this.auto) { this.down--; return; } this.k = Math.min(1, Math.max(this.k, .85)); this.update(); this.settle(10); if (was !== this.level()) this.say(`Graphics: ${this.eff.name} for now, to keep driving smooth`); this.keep?.(this.step); return;
+    const kmin = E.gDyn ? +E.gMin : 1, avg = M.mean(5), why = this.limit = slow ? this.bound(load, budget, avg) : '';
+    if (slow) { // the mildest saving that helps what is really too slow; a lower level only when all of them are used up
+      if (this.miss < 2.5 || why === '' && this.miss < 12) return; if (why === 'page') { if (this.c < 5) { this.c++; this.fail(); this.update(); this.settle(3); return; } }
+      else { if (this.easeGpu()) { this.fail(); this.update(); this.settle(2); return; } if (this.k > kmin + .01) { this.k = Math.max(kmin, this.k * clamp(Math.sqrt(budget / avg), .75, .93)); this.fail(); this.update(); this.settle(3); return; } }
+      if (this.miss < 5 || this.preset === 'custom') return; const was = this.level(); if (why === 'page') this.pages = Math.max(this.pages, +PRE[was].gMax); if (this.auto) { if (this.step > 0) { this.fail(true); this.step--; } } else this.down++; if (this.level() === was && !this.auto) { this.down--; return; } if (why !== 'page') this.k = Math.min(1, Math.max(this.k, .85)); this.update(); this.settle(10); if (was !== this.level()) this.say(`Graphics: ${this.eff.name} for now, to keep driving smooth`); this.keep?.(this.step); return;
     }
     // Back up: soon for the resolution, after a calm minute for a level. Without a measured reserve a failed try doubles the wait
-    const room = load.gpu == null ? (this.calm >= this.wait) : Math.max(load.gpu, load.cpu) < .72; if (this.k < 1 || this.mirDown?.()) { if (this.calm < (load.gpu == null ? Math.min(this.wait, 20 * (1 + (this.fails ?? 0))) : 10) || load.gpu != null && !room) return; if (this.k < 1) this.k = Math.min(1, this.k + .08); else this.easeMir(1); this.tried = M.now; this.update(); this.settle(3); return; }
-    if (this.calm < this.wait || !room) return; if (this.auto) { const nx = STEPS[this.step + 1]; if (this.step >= TOP || !nx || this.low) return; const more = nx[1] / STEPS[this.step][1]; if (more > 1 && Math.max(load.gpu ?? 0, load.cpu) * more > .8 || nx[1] > this.hz * 1.05) return; this.step++; } else if (this.down > 0) this.down--; else return;
+    const room = load.gpu == null ? (this.calm >= this.wait) : Math.max(load.gpu, load.cpu) < .72; if (this.k < 1 || this.saving) { if (this.calm < (load.gpu == null ? Math.min(this.wait, 20 * (1 + (this.fails ?? 0))) : 10) || load.gpu != null && !room) return; if (this.k < 1) this.k = Math.min(1, this.k + .08); else if (!this.backGpu() && this.c) this.c--; this.tried = M.now; this.update(); this.settle(3); return; }
+    if (this.calm < this.wait || !room) return; if (this.auto) { const nx = STEPS[this.step + 1]; if (this.step >= TOP || !nx || this.low) return; const more = nx[1] / STEPS[this.step][1]; if (more > 1 && Math.max(load.gpu ?? 0, load.cpu) * more > .8 || nx[1] > this.hz * 1.05) return; this.step++; } else if (this.down > 0) { this.down--; if (!this.down) this.pages = 0; } else return;
     this.tried = M.now; this.update(); this.settle(10); if (!this.auto) this.say(this.down ? `Graphics: ${this.eff.name}` : `Graphics back to ${PRESET[this.preset]}`); this.keep?.(this.step);
   }
   fail(tier) { if (this.tried != null && this.meter.now - this.tried < 45) { this.wait = Math.min(960, this.wait * 2); this.fails = Math.min(8, (this.fails ?? 0) + 1); } this.tried = null; }
@@ -114,7 +126,8 @@ export class Graphics {
   async battery() { try { const b = await navigator.getBattery?.(); if (!b) return; const f = () => { this.batt = { level: b.level, plug: b.charging }; const low = b.level <= .2 && !b.charging; if (low !== this.low) { this.low = low; if (this.eff.name) { this.update(); this.meter.cut(); this.say(low ? 'Battery is low: 30 frames and simpler shadows until you charge' : 'Graphics as before'); } } }; f(); b.addEventListener('levelchange', f); b.addEventListener('chargingchange', f); } catch {} }
   pressure() { try { if (!globalThis.PressureObserver) return; const o = new PressureObserver(L => { this.hot = L.at(-1)?.state ?? ''; this.sees = true; }); Promise.resolve(o.observe('cpu', { sampleInterval: 2000 })).catch(() => {}); } catch {} }
   // One honest line on what runs now
-  get reduced() { return this.down > 0 || this.k < .99 || this.low; }
+  get reduced() { return this.down > 0 || this.k < .99 || this.low || this.g.shadow > 0 || this.g.refl > 1 || this.c > 4; }
+  why() { const g = this.g; return [this.low && 'battery is low', this.down > 0 && 'a lower level', this.k < .99 && 'smaller picture', g.refl && 'simpler reflections', this.mirDown?.() && 'simpler mirrors', g.mist && 'simpler light beams', g.shadow && 'simpler shadows', this.c && `processor savings ${this.c} of 5`].filter(Boolean).join(', '); }
   text(w, h) { const E = this.eff, p = this.preset, s = `${E.name}, 3D picture ${w} × ${h}, limit ${E.cap ? Math.round(this.rate) : 'screen rate'}`; const why = [this.low && 'battery is low', this.down > 0 && `level lowered from ${PRESET[p]}`, this.k < .99 && `resolution at ${Math.round(E.pr / Math.max(.01, this.top()) * 100)}%`].filter(Boolean); return s + (why.length ? `. For now: ${why.join(', ')}` : ''); }
   top() { const p = this.level(); return p ? Math.min(devicePixelRatio, PRE[p].gMax) : +this.all.gMax; }
 }

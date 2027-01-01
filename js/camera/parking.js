@@ -64,6 +64,6 @@ export class ParkAssist {
   // Draw the reversing picture. every: how many frames to wait between pictures
   draw(every, night) {
     if (!this.pic) return null; const r = this.renderer; if (!this.rt) { this.rt = new THREE.WebGLRenderTarget(480, 300, { type: THREE.HalfFloatType, samples: 2 }); const x = this.rt.texture; x.repeat.set(-1, 1); x.offset.set(1, 0); x.wrapS = THREE.RepeatWrapping; } if (this.frame++ % every && this.once) return this.rt.texture; this.once = true;
-    this.cams.rear(this.cam, 1.6); this.cam.layers.set(0); if (this.prefs.all.parkLines) this.cam.layers.enable(LINES); const auto = r.shadowMap.autoUpdate, uh = this.uH.value; r.shadowMap.autoUpdate = false; this.uH.value = 300; r.setRenderTarget(this.rt); r.render(this.scene, this.cam); r.setRenderTarget(null); r.shadowMap.autoUpdate = auto; this.uH.value = uh; return this.rt.texture;
+    this.cams.rear(this.cam, 1.6); this.cam.layers.set(0); if (this.prefs.all.parkLines) this.cam.layers.enable(LINES); const auto = r.shadowMap.autoUpdate, uh = this.uH.value; r.shadowMap.autoUpdate = false; this.uH.value = 300; this.begin?.(this.cam.position); r.setRenderTarget(this.rt); r.render(this.scene, this.cam); r.setRenderTarget(null); this.end?.(); r.shadowMap.autoUpdate = auto; this.uH.value = uh; return this.rt.texture;
   }
 }

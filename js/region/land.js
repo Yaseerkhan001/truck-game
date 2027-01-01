@@ -1,5 +1,6 @@
 // Ground of a region map. Heights are worked out piece by piece where they are needed, so that a map of any size costs only what is near.
 import * as THREE from 'three';
+import { twin } from '../render.js';
 import { fbm, ridged, noise, smooth, lerp, clamp, rand64 } from '../util.js';
 import { Terrain } from '../terrain.js';
 
@@ -60,7 +61,7 @@ export class Land {
   }
   // Ground pieces of one size live in one batch. A place that is no longer needed takes the next piece
   piece(kind, m, room) {
-    const g = m.geometry, nv = g.attributes.position.count, ni = g.index.count; let B = (this.sets ??= {})[kind]; if (!B) { B = this.sets[kind] = { b: new THREE.BatchedMesh(room, nv * room, ni * room, this.mat0), room, spare: [], used: 0 }; B.b.receiveShadow = true; B.b.frustumCulled = false; B.b.matrixAutoUpdate = false; B.b.name = 'ground'; this.group.add(B.b); } const b = B.b;
+    const g = m.geometry, nv = g.attributes.position.count, ni = g.index.count; let B = (this.sets ??= {})[kind]; if (!B) { B = this.sets[kind] = { b: new THREE.BatchedMesh(room, nv * room, ni * room, twin(this.mat0)), room, spare: [], used: 0 }; B.b.receiveShadow = true; B.b.frustumCulled = false; B.b.matrixAutoUpdate = false; B.b.name = 'ground'; this.group.add(B.b); } const b = B.b;
     let s = B.spare.pop(); if (s) b.setGeometryAt(s.geo, g); else { if (B.used === B.room) { B.room *= 2; b.setGeometrySize(nv * B.room, ni * B.room); b.setInstanceCount(B.room); } B.used++; const geo = b.addGeometry(g); s = { geo, id: b.addInstance(geo) }; } b.setMatrixAt(s.id, m.matrix); b.setVisibleAt(s.id, true); g.dispose(); return { set visible(v) { b.setVisibleAt(s.id, v); }, free() { b.setVisibleAt(s.id, false); B.spare.push(s); } };
   }
   nearMesh(t) { const M = N + 2, H = t.H, f = t.f; return this.mesh(t.i * T, t.j * T, N, S, (a, b) => { const k = (b + 1) * M + a + 1, q = (b * N + a) * 2; return [H[k], H[k + 1] - H[k - 1], H[k + M] - H[k - M], f[q], f[q + 1]]; }, 9); }

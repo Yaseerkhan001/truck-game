@@ -45,7 +45,7 @@ export class RoadPath {
   delta(a, b) { const d = this.wrap(b - a); return d > this.length / 2 ? d - this.length : d; } // signed shortest a -> b
   at(s, lat = 0, o = {}) {
     const f = this.wrap(s) / this.step, i = Math.floor(f) % this.N, j = (i + 1) % this.N, t = f - Math.floor(f);
-    const a = this.tan(i), b = this.tan(j); let tx = lerp(a[0], b[0], t), tz = lerp(a[1], b[1], t); const l = Math.hypot(tx, tz); tx /= l; tz /= l;
+    const N = this.N, X = this.x, Y = this.z, i0 = (i - 1 + N) % N, i1 = (i + 1) % N, j0 = (j - 1 + N) % N, j1 = (j + 1) % N, ax = X[i1] - X[i0], az = Y[i1] - Y[i0], al = Math.hypot(ax, az), bx = X[j1] - X[j0], bz = Y[j1] - Y[j0], bl = Math.hypot(bx, bz); let tx = lerp(ax / al, bx / bl, t), tz = lerp(az / al, bz / bl, t); const l = Math.hypot(tx, tz); tx /= l; tz /= l;
     o.x = lerp(this.x[i], this.x[j], t) - tz * lat; o.z = lerp(this.z[i], this.z[j], t) + tx * lat; o.y = lerp(this.y[i], this.y[j], t);
     o.tx = tx; o.tz = tz; o.k = this.k[i]; o.grade = (this.y[j] - this.y[i]) / this.step; return o;
   }

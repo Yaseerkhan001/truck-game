@@ -3,6 +3,7 @@ import { FONT, ALL } from './region/words.js';
 // Puts a map together and answers physics questions: ground height, grip, solids and signals.
 import { pool, FARTREE } from './pool.js';
 import * as THREE from 'three';
+import { still } from './render.js';
 import { RoadPath } from './path.js';
 import { Terrain, Site } from './terrain.js';
 import { Road, HW, std } from './road.js';
@@ -27,7 +28,7 @@ export class World {
     this.sites = [...map.depots.map(d => new Site(path, { ...d, s: path.keyToS(d.at), side })), new Site(path, { ...map.fuel, s: path.keyToS(map.fuel.at), side, fuel: true })];
     this.depots = this.sites.slice(0, map.depots.length); this.fuel = this.sites.at(-1);
     for (const t of map.towns) for (const sd of [-1, 1]) this.sites.push(new Site(path, { s: path.keyToS(t.at), side: sd, half: 4.5, depth: 62, lane: true }));
-    await step(.12, 'Raising the ghats'); this.terrain = new Terrain(map, path, this.sites); this.group = new THREE.Group(); scene.add(this.group);
+    await step(.12, 'Raising the ghats'); this.terrain = new Terrain(map, path, this.sites); this.group = still(new THREE.Group()); scene.add(this.group);
     await step(.4, 'Shaping hills and fields'); if (map.tunnel) { this.tunnel = new Tunnel(this, map.tunnel); this.terrain.top = (x, z) => this.tunnel.top(x, z); }
     this.terrain.build(this.group); this.rocks = new RockWalls(this.group, this.terrain);
     await Promise.race([document.fonts?.load(`700 40px ${FONT.split(',')[1]}`, ALL)?.catch(() => {}), new Promise(r => setTimeout(r, 2500))]); await step(.52, 'Laying the road'); this.road = new Road(map, path, this.terrain, this.sites); this.road.tunnel = this.tunnel; this.road.build(this.group); this.works = new RoadWorks(this); this.works.build(this.group); this.side = new Roadside(this); this.side.build(this.group); for (const b of this.side.walls) this.put(b.x, b.z, b.r, { box: b });
@@ -45,7 +46,7 @@ export class World {
   settle(B) {
     const P = this.path, T = this.terrain, R = this.road, b = new Batch(), V = this.village = new Village({ night: B.night, lamps: R.lamps, height: (x, z) => T.height(x, z), batch: () => b, solid: (...a) => B.solid(...a), over: (...a) => B.over(...a), taken: (x, z) => { const n = P.nearest(x, z, 60); return n && Math.abs(n.d) < HW + 1.6 || this.sites.some(s => s.dist(x, z) < 7) || B.boxes.some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.5) || this.side.walls.some(q => Math.hypot(q.x - x, q.z - z) < 3.6) || R.solids.some(q => Math.hypot(q[0] - x, q[1] - z) < 1.7); } });
     const free = (s, sd) => !this.tunnel?.near(s, 45) && Math.abs(P.delta(T.bridgeS, s)) > 130 && !R.railAt(s, sd) && T.onGhat(s) < .5 && !this.sites.some(q => !q.lane && Math.abs(P.delta(q.s, s)) < q.half + 14) && !T.towns.some(t => Math.abs(P.delta(t.s, s)) < t.half + 16);
-    const r = rng(4); for (const [i, t] of T.towns.entries()) for (const o of [40, -40, 80, 0, -80, 110]) if (V.tower(P, t.s + o, i % 2 ? 1 : -1, 46, r)) break; V.line(P, P.length, HW, free, 73, 'kn'); T.bare = (x, z) => this.sites.some(s => s.dist(x, z) < .6) || V.near(x, z, .5); b.build(this.group);
+    const r = rng(4); for (const [i, t] of T.towns.entries()) for (const o of [40, -40, 80, 0, -80, 110]) if (V.tower(P, t.s + o, i % 2 ? 1 : -1, 46, r)) break; V.line(P, P.length, HW, free, 73, 'kn'); { const A = { x: 1e9, z: 0, r: 0, L: [] }, far = this.sites; T.around = (x, z, r) => { A.x = x; A.z = z; A.r = r; A.L = far.filter(s => s.dist(x, z) < r * 1.5 + 3); }; T.bare = (x, z) => { const L = Math.abs(x - A.x) <= A.r && Math.abs(z - A.z) <= A.r ? A.L : this.sites; for (let i = 0; i < L.length; i++) if (L[i].dist(x, z) < .6) return true; return V.near(x, z, .5); }; } b.build(this.group);
   }
   put(x, z, r, o, H = this.hash) { const C = 16; for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) { const k = i * 8192 + j; (H.get(k) ?? H.set(k, []).get(k)).push(o); } }
   addSolid(x, z, r, h) { this.put(x, z, r, { x, z, r, y1: h ? this.terrain.height(x, z) + h : 99 }); }
@@ -73,7 +74,7 @@ export class World {
   distance(a, b) { return Math.abs(this.path.delta(a.s, b.s)); }
   // The road surface under a point as a plane, for reflections
   plane(x, z) { const n = this.path.nearest(x, z, 40); if (!n || Math.abs(n.d) >= 7) return null; const q = this.path.at(n.s); return { x: q.x, y: q.y - .02, z: q.z, gx: q.tx * q.grade, gz: q.tz * q.grade }; }
-  stream(p, quality, all, dist = quality + 1) { this.veg.update(p, quality); this.veg.limit(p, FARTREE[dist]); this.terrain.stream(p, dist); this.reach(p, [520, 900][dist] ?? 0); }
+  stream(p, quality, all, dist = quality + 1) { if (all) this.veg.warm = false; this.veg.update(p, quality); this.veg.limit(p, FARTREE[dist]); this.terrain.stream(p, dist); this.reach(p, [520, 900][dist] ?? 0); }
   // Low draw distances: squares of buildings and road things beyond r metres are left out
   reach(p, r) { const l = this.reached; if (l && l.r === r && (!r || Math.hypot(p.x - l.x, p.z - l.z) < 30)) return; this.reached = { r, x: p.x, z: p.z }; this.side?.near(p, r && 260); this.small ??= this.group.children.filter(m => m.isMesh && !m.isBatchedMesh && !m.isInstancedMesh && (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere.radius < 40)); for (const m of this.small) { const c = m.geometry.boundingSphere, e = m.matrixWorld.elements; if (r || m.userData.far) { m.userData.far = !!r && Math.hypot(c.center.x + e[12] - p.x, c.center.z + e[14] - p.z) > r * .5; m.visible = !m.userData.far; } } for (const b of this.pools) for (const q of b.userData.squares) { const on = !r || Math.hypot(q.x - p.x, q.z - p.z) < r + 90; for (const [m, id] of q.ids) if (m === b && m.getVisibleAt(id) !== on) m.setVisibleAt(id, on); for (const [m, id, a, c] of q.low ?? []) if (m === b) m.setGeometryIdAt(id, r && Math.hypot(q.x - p.x, q.z - p.z) > 230 ? c : a); } }
   show(on) { this.group.visible = on; this.veg.group.visible = on; }

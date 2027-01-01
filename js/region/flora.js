@@ -10,7 +10,7 @@ export class Flora extends Vegetation {
   scatter() { }
   zone(y, w) { return y < 70 ? WET : w > .45 ? GHAT : DRY; }
   plant(i, j) {
-    const r = rng(i * 7919 + j * 104729 + 17), T = this.t, L = [], put = (x, z, kind, s, gap = 3.2) => { if (T.bare(x, z, gap)) return; const y = T.height(x, z); if (y < 1.6) return; L.push([x, y - .08, z, this.pick(kind, r), s, r() * 6.283, r(), r()]); }; const cx = (i + .5) * CELL, cz = (j + .5) * CELL; if (Math.abs(cx) > 4300 || Math.abs(cz) > 4300) return L; T.base(cx, cz); if (T.coast > 110) return L; const any = () => [(i + r()) * CELL, (j + r()) * CELL];
+    const r = rng(i * 7919 + j * 104729 + 17), T = this.t, L = [], put = (x, z, kind, s, gap = 3.2) => { if (T.bare(x, z, gap)) return; const y = T.height(x, z); if (y < 1.6) return; L.push([x, y - .08, z, this.pick(kind, r), s, r() * 6.283, r(), r()]); }; const cx = (i + .5) * CELL, cz = (j + .5) * CELL; if (Math.abs(cx) > 4300 || Math.abs(cz) > 4300) return L; T.base(cx, cz); if (T.coast > 110) return L; T.around?.(cx, cz, CELL / 2); const any = () => [(i + r()) * CELL, (j + r()) * CELL];
     for (let q = 0; q < 74; q++) { const [x, z] = any(), w = T.mask(x, z, 1); if (r() > w * .95 + .02) continue; if (T.field(x, z).on) continue; const s = T.slope(x, z); if (s > 1.1) continue; put(x, z, of(r, this.zone(T.height(x, z), w)), .74 + r() * .5); }
     for (let q = 0; q < 34; q++) { const [x, z] = any(), f = T.field(x, z); if (f.on ? f.edge < 3 && r() < .75 : T.mask(x, z) > -.5 && r() < .08) put(x, z, of(r, T.height(x, z) < 70 ? WET : DRY), .68 + r() * .4); }
     // Bushes and ferns close to the roads
@@ -23,7 +23,7 @@ export class Flora extends Vegetation {
   }
   fell(k, c) { this.drop(k); for (const o of c.own) o.crown ? this.w.take(o.x, o.z, o.crown, o, this.w.over) : this.w.take(o.x, o.z, o.r, o); }
   update(p, quality, all) {
-    const R = REACH[quality], a = v => Math.floor(v / CELL); let left = all ? 1e9 : 2; const k = a(p.x) * 1000 + a(p.z); if (k !== this.on || this.todo || all) { this.on = k; this.todo = false; const D = []; for (let i = a(p.x - R); i <= a(p.x + R); i++) for (let j = a(p.z - R); j <= a(p.z + R); j++) { const d = Math.hypot((i + .5) * CELL - p.x, (j + .5) * CELL - p.z); if (d < R && !this.cells.has(i * 1000 + j)) D.push([d, i, j]); } D.sort((x, y) => x[0] - y[0]); for (const [, i, j] of D) { if (left <= 0) { this.todo = true; break; } if (this.grow(i, j).list.length) left--; else left -= .3; } for (const [q, c] of this.cells) if (Math.hypot(c.x - p.x, c.z - p.z) > R + 260) this.fell(q, c); }
+    const R = REACH[quality], a = v => Math.floor(v / CELL); const until = all ? 0 : performance.now() + (this.budget ?? 1.4); let left = 1; const k = a(p.x) * 1000 + a(p.z); if (k !== this.on || this.todo || all) { this.on = k; this.todo = false; const D = []; for (let i = a(p.x - R); i <= a(p.x + R); i++) for (let j = a(p.z - R); j <= a(p.z + R); j++) { const d = Math.hypot((i + .5) * CELL - p.x, (j + .5) * CELL - p.z); if (d < R && !this.cells.has(i * 1000 + j)) D.push([d, i, j]); } D.sort((x, y) => x[0] - y[0]); for (const [, i, j] of D) { if (until && !left && performance.now() > until) { this.todo = true; break; } this.grow(i, j); left = 0; } for (const [q, c] of this.cells) if (Math.hypot(c.x - p.x, c.z - p.z) > R + 260) this.fell(q, c); }
     super.update(p, quality);
   }
 }

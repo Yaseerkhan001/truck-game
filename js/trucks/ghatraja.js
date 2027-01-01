@@ -22,7 +22,7 @@ export function build() {
     // The outer shell is hidden from the driver's seat and shown again when the head is out of the window
     view(inCab, dist = 10, lean = 0) { st.seated = inCab && lean < .5; st.near = inCab || dist < (st.lod > 0 ? 45 : 22); st.man = api.crew > (inCab ? 1 : 0) && st.near; driver.first(inCab); dress(); for (const f of faces) f.face.material = f.ready && (inCab || dist < 8) ? f.mat : f.off; },
     mirrorPass(on) { r.mirG.visible = !on; on ? bare() : dress(); }, reflectPass(on) { on ? bare() : dress(); }, lights(L) { R.uDash.value = L.dash ?? 0; },
-    interior: Object.assign(I, { rain: I.glass, draw(t, L) { drawCluster(I.cluster, t, { left: L.left, right: L.right, head: L.low, high: L.high }); } }),
+    interior: Object.assign(I, { rain: I.glass, panels: [(t, L) => I.draw(t, L)], draw(t, L) { drawCluster(I.cluster, t, { left: L.left, right: L.right, head: L.low, high: L.high }); } }),
     animate(t, c, dt = .016) { r.sway.rotation.set(-t.cabP, 0, t.cabR); r.sway.position.y = swayY + t.cabH; r.wheels.forEach(w => { const i = w.userData.steer ? 0 : 1, l = w.position.x > 0 ? 1 : 0, q = t.dyn.w[2 * i + l]; w.rotation.y = i ? 0 : q.dl ?? 0; w.position.y = .5 + t.travel[i][l]; w.userData.spin.rotation.x = q.ang % 6.2832; }); I.wipers.forEach(w => w.rotation.z = 1.35 - c.wipe * 2.3); glow.uWipe.value = 1 - c.wipe; glow.uDir.value = -c.wipeDir; glow.uSpeed.value = Math.min(1, t.kmh / 80); if (c.light) glow.uLight.value.copy(c.light); I.wheel.rotation.z = -t.steer * SPEC.phys.steer.ratio; r.root.updateMatrixWorld(true); R.uCab.value.copy(r.cab.matrixWorld).invert(); if (man.visible) driver.update(t, c, dt, null, -1); } };
   return api;
 }

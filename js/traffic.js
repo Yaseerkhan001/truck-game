@@ -1,5 +1,6 @@
 // The traffic of a map: bodies for the minds in traffic/sim.js, people, road events, and what the truck's own sensors can see of them.
 import * as THREE from 'three';
+import { first, FIRST } from './render.js';
 import { Flow } from './traffic/sim.js';
 import { People } from './traffic/people.js';
 import { Events, dresser } from './traffic/events.js';
@@ -18,7 +19,7 @@ export class Traffic extends Flow {
   body(kind, i, j) {
     const key = kind.id + i; let d = LAMP.get(key); if (!d) { d = kind.make(i); const b = new THREE.Box3().setFromObject(d.g); d.hgt = b.max.y; LAMP.set(key, d); } if (d.taken) { const g = d.g.clone(); d = { ...d, g, w: null, tr: d.tr && { ...d.tr } }; } else { d.taken = true; const keep = m => !!m.map || LAMPS.has(m) || m.emissive?.getHex() > 0; makeFar(d.g, keep); if (d.tr) makeFar(d.tr.g, keep); }
     const g = d.g; g.rotation.order = 'YXZ'; g.traverse(m => m.frustumCulled = true); d.kind = kind; d.busy = false; g.visible = false; d.tails = []; d.ind = [[], []]; d.w = []; const wheel = r => { for (const c of r.children) if (c.userData.r) d.w.push(c); }; wheel(g); if (d.tr) { const s = d.tr.src ??= d.tr.g, t = s.userData.used ? s.clone() : s; s.userData.used = true; d.tr.g = t; wheel(t); this.scene.add(t); t.visible = false; t.rotation.order = 'YXZ'; }
-    for (const r of [g, d.tr?.g]) r?.traverse(m => { if (m.material === tail || m.material === stop) d.tails.push(m); else if (m.material === indL) d.ind[0].push(m); else if (m.material === indR) d.ind[1].push(m); }); this.scene.add(g); void j; return d;
+    for (const r of [g, d.tr?.g]) r?.traverse(m => { if (m.material === tail || m.material === stop) d.tails.push(m); else if (m.material === indL) d.ind[0].push(m); else if (m.material === indR) d.ind[1].push(m); }); first(g, FIRST.traffic); if (d.tr) first(d.tr.g, FIRST.traffic); this.scene.add(g); void j; return d;
   }
   makeCows() {
     const T = this.w, r = rng(8), hide = [std(0xcfc3ad, 1), std(0x6e4a2f, 1), std(0x2a2522, 1)]; this.cows = [];
@@ -30,7 +31,7 @@ export class Traffic extends Flow {
   update(dt, truck, horn, env) { this.eye = truck; super.update(dt, truck, horn, env); this.people.draw(); const b = this.t % .9 < .45; blueL.emissiveIntensity = this.t % .5 < .25 ? 9 : 0; redL.emissiveIntensity = this.t % .5 < .25 ? 0 : 9; this.flash = b; }
   lamps(q, off) { const d = q.d, br = !off && (q.a < -.9 || q.v < .3) && !q.frozen; if (br !== q.br) { q.br = br; for (const m of d.tails) m.material = br ? stop : tail; } const l = !off && this.flash && (q.hazard || q.blink < 0), r = !off && this.flash && (q.hazard || q.blink > 0); if (l !== q.il) { q.il = l; for (const m of d.ind[0]) m.material = l ? indOn : indL; } if (r !== q.ir) { q.ir = r; for (const m of d.ind[1]) m.material = r ? indOn : indR; } }
   draw(q, dt) {
-    q.blink = Math.sign(q.blink) * Math.max(0, Math.abs(q.blink) - dt); const d = q.d, g = d.g, m = d.mid ?? 0, S = Math.sin(q.yaw), C = Math.cos(q.yaw), pitch = -Math.atan(q.grade ?? 0) + clamp(-q.a * .006, -.03, .03); g.visible = true; g.position.set(q.x - S * m, q.y + Math.tan(-pitch) * -m, q.z - C * m); g.rotation.set(pitch, q.yaw, 0); q.spin += q.v * dt; for (const w of d.w) w.rotation.x = q.spin / w.userData.r; const E = this.eye ?? q, fd = (q.x - E.x) ** 2 + (q.z - E.z) ** 2, fo = fd > (q.farOn ? 62 : 70) ** 2; q.farOn = fo; setFar(g, fo); if (d.tr) { const t = d.tr.g, p = d.tr.pin; t.visible = true; setFar(t, fo); t.position.set(q.x + S * p, q.y - Math.sin(pitch) * p, q.z + C * p); t.rotation.set(pitch, q.tyaw ?? q.yaw, 0); } this.lamps(q);
+    q.blink = Math.sign(q.blink) * Math.max(0, Math.abs(q.blink) - dt); const d = q.d, g = d.g, m = d.mid ?? 0, S = Math.sin(q.yaw), C = Math.cos(q.yaw), pitch = -Math.atan(q.grade ?? 0) + clamp(-q.a * .006, -.03, .03); g.visible = true; g.position.set(q.x - S * m, q.y + Math.tan(-pitch) * -m, q.z - C * m); g.rotation.set(pitch, q.yaw, 0); q.spin += q.v * dt; for (const w of d.w) w.rotation.x = q.spin / w.userData.r; const E = this.eye ?? q, fd = (q.x - E.x) ** 2 + (q.z - E.z) ** 2, fo = fd > (q.farOn ? 62 : 70) ** 2; q.farOn = fo; const dot = fd > (q.dotOn ? 210 : 230) ** 2; q.dotOn = dot; setFar(g, fo, dot); if (d.tr) { const t = d.tr.g, p = d.tr.pin; t.visible = true; setFar(t, fo, dot); t.position.set(q.x + S * p, q.y - Math.sin(pitch) * p, q.z + C * p); t.rotation.set(pitch, q.tyaw ?? q.yaw, 0); } this.lamps(q);
   }
   // Boxes of a vehicle: one, or two for a tractor with its semitrailer
   boxes(q, f) { const s = Math.sin(q.yaw), c = Math.cos(q.yaw); f(q.x, q.z, s, c, q.hl, q.hw); if (q.d.tr) { const t = q.d.tr, S = Math.sin(q.tyaw ?? q.yaw), C = Math.cos(q.tyaw ?? q.yaw), l = t.len / 2 - .45; f(q.x + s * t.pin - S * l, q.z + c * t.pin - C * l, S, C, l + .8, 1.23); } }

@@ -8,6 +8,154 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+Devanagari:wght@700&family=Noto+Sans+Kannada:wght@700&family=Rozha+One&display=swap">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<!-- files -->
+<link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">
+<link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js">
+<link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/geometries/RoundedBoxGeometry.js">
+<link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/Pass.js">
+<link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" crossorigin href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/assets/library.js">
+<link rel="modulepreload" href="js/assets/manifest.js">
+<link rel="modulepreload" href="js/weather.js">
+<link rel="modulepreload" href="js/util.js">
+<link rel="modulepreload" href="js/audio/scape.js">
+<link rel="modulepreload" href="js/physics/surfaces.js">
+<link rel="modulepreload" href="js/maps/index.js">
+<link rel="modulepreload" href="js/maps/highway.js">
+<link rel="modulepreload" href="js/maps/goa.js">
+<link rel="modulepreload" href="js/world.js">
+<link rel="modulepreload" href="js/village.js">
+<link rel="modulepreload" href="js/geom.js">
+<link rel="modulepreload" href="js/depot.js">
+<link rel="modulepreload" href="js/road.js">
+<link rel="modulepreload" href="js/tunnel.js">
+<link rel="modulepreload" href="js/pool.js">
+<link rel="modulepreload" href="js/render.js">
+<link rel="modulepreload" href="js/traffic/models.js">
+<link rel="modulepreload" href="js/vehicle.js">
+<link rel="modulepreload" href="js/camera/mirrors.js">
+<link rel="modulepreload" href="js/trucks/parts/materials.js">
+<link rel="modulepreload" href="js/trucks/parts/wheels.js">
+<link rel="modulepreload" href="js/lod.js">
+<link rel="modulepreload" href="js/trucks/parts/shape.js">
+<link rel="modulepreload" href="js/grime.js">
+<link rel="modulepreload" href="js/trailers/tarp.js">
+<link rel="modulepreload" href="js/art.js">
+<link rel="modulepreload" href="js/region/words.js">
+<link rel="modulepreload" href="js/path.js">
+<link rel="modulepreload" href="js/terrain.js">
+<link rel="modulepreload" href="js/rock.js">
+<link rel="modulepreload" href="js/gen/bake.js">
+<link rel="modulepreload" href="js/gen/ghats.js">
+<link rel="modulepreload" href="js/gen/erode.js">
+<link rel="modulepreload" href="js/buildings.js">
+<link rel="modulepreload" href="js/vegetation.js">
+<link rel="modulepreload" href="js/veg/cards.js">
+<link rel="modulepreload" href="js/veg/species.js">
+<link rel="modulepreload" href="js/veg/foliage.js">
+<link rel="modulepreload" href="js/stones.js">
+<link rel="modulepreload" href="js/roadworks.js">
+<link rel="modulepreload" href="js/roadside.js">
+<link rel="modulepreload" href="js/mats.js">
+<link rel="modulepreload" href="js/physics/maths.js">
+<link rel="modulepreload" href="js/graphics.js">
+<link rel="modulepreload" href="js/camera/prefs.js">
+<link rel="modulepreload" href="js/perf.js">
+<link rel="modulepreload" href="js/ui/monitor.js">
+<link rel="modulepreload" href="js/ui/rates.js">
+<link rel="modulepreload" href="js/near.js">
+<link rel="modulepreload" href="js/region/world.js">
+<link rel="modulepreload" href="js/net/net.js">
+<link rel="modulepreload" href="js/net/curve.js">
+<link rel="modulepreload" href="js/net/lanes.js">
+<link rel="modulepreload" href="js/region/land.js">
+<link rel="modulepreload" href="js/region/roads.js">
+<link rel="modulepreload" href="js/region/street.js">
+<link rel="modulepreload" href="js/region/build.js">
+<link rel="modulepreload" href="js/region/flora.js">
+<link rel="modulepreload" href="js/host.js">
+<link rel="modulepreload" href="js/net/nav.js">
+<link rel="modulepreload" href="js/net/pics.js">
+<link rel="modulepreload" href="js/hud.js">
+<link rel="modulepreload" href="js/sky.js">
+<link rel="modulepreload" href="js/hdri.js">
+<link rel="modulepreload" href="js/shade.js">
+<link rel="modulepreload" href="js/beams.js">
+<link rel="modulepreload" href="js/physics.js">
+<link rel="modulepreload" href="js/physics/truck.js">
+<link rel="modulepreload" href="js/physics/config.js">
+<link rel="modulepreload" href="js/trailers/defs.js">
+<link rel="modulepreload" href="js/trailers/cargo.js">
+<link rel="modulepreload" href="js/physics/load.js">
+<link rel="modulepreload" href="js/physics/dynamics.js">
+<link rel="modulepreload" href="js/physics/engine.js">
+<link rel="modulepreload" href="js/physics/gearbox.js">
+<link rel="modulepreload" href="js/physics/brakes.js">
+<link rel="modulepreload" href="js/physics/assists.js">
+<link rel="modulepreload" href="js/physics/damage.js">
+<link rel="modulepreload" href="js/physics/coupling.js">
+<link rel="modulepreload" href="js/trucks/ghatraja.js">
+<link rel="modulepreload" href="js/trucks/phys/ghatraja.js">
+<link rel="modulepreload" href="js/trucks/parts/driver.js">
+<link rel="modulepreload" href="js/telemetry.js">
+<link rel="modulepreload" href="js/settings.js">
+<link rel="modulepreload" href="js/input.js">
+<link rel="modulepreload" href="js/steering.js">
+<link rel="modulepreload" href="js/camera/springs.js">
+<link rel="modulepreload" href="js/trucks/index.js">
+<link rel="modulepreload" href="js/trucks/himadri.js">
+<link rel="modulepreload" href="js/trucks/phys/summit.js">
+<link rel="modulepreload" href="js/trucks/parts/rig.js">
+<link rel="modulepreload" href="js/trucks/parts/chassis.js">
+<link rel="modulepreload" href="js/trucks/parts/interior.js">
+<link rel="modulepreload" href="js/trucks/parts/cabin.js">
+<link rel="modulepreload" href="js/trucks/parts/displays.js">
+<link rel="modulepreload" href="js/trailers/build.js">
+<link rel="modulepreload" href="js/trailers/loads.js">
+<link rel="modulepreload" href="js/free.js">
+<link rel="modulepreload" href="js/dock.js">
+<link rel="modulepreload" href="js/traffic.js">
+<link rel="modulepreload" href="js/traffic/sim.js">
+<link rel="modulepreload" href="js/traffic/graph.js">
+<link rel="modulepreload" href="js/traffic/people.js">
+<link rel="modulepreload" href="js/traffic/events.js">
+<link rel="modulepreload" href="js/post.js">
+<link rel="modulepreload" href="js/reflect.js">
+<link rel="modulepreload" href="js/spray.js">
+<link rel="modulepreload" href="js/effects.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/audio/synth.js">
+<link rel="modulepreload" href="js/touch.js">
+<link rel="modulepreload" href="js/rumble.js">
+<link rel="modulepreload" href="js/camera/manager.js">
+<link rel="modulepreload" href="js/camera/cabin.js">
+<link rel="modulepreload" href="js/camera/chase.js">
+<link rel="modulepreload" href="js/camera/mounts.js">
+<link rel="modulepreload" href="js/camera/cinematic.js">
+<link rel="modulepreload" href="js/camera/free.js">
+<link rel="modulepreload" href="js/camera/head.js">
+<link rel="modulepreload" href="js/camera/collide.js">
+<link rel="modulepreload" href="js/camera/parking.js">
+<link rel="modulepreload" href="js/jobs.js">
+<link rel="modulepreload" href="js/career/core.js">
+<link rel="modulepreload" href="js/career/ledger.js">
+<link rel="modulepreload" href="js/career/office.js">
+<link rel="modulepreload" href="js/career/service.js">
+<link rel="modulepreload" href="js/ui/screens.js">
+<link rel="modulepreload" href="js/ui/map.js">
+<link rel="modulepreload" href="js/garage/shop.js">
+<link rel="modulepreload" href="js/garage/room.js">
+<link rel="modulepreload" href="js/garage/parts.js">
+<link rel="modulepreload" href="js/save/store.js">
+<link rel="modulepreload" href="js/save/snapshot.js">
+<link rel="modulepreload" href="js/save/page.js">
+<link rel="modulepreload" href="js/convoy/convoy.js">
+<link rel="modulepreload" href="js/convoy/client.js">
+<link rel="modulepreload" href="js/convoy/remote.js">
+<link rel="modulepreload" href="js/ui/cabin.js">
+<!-- /files -->
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="Game view"></canvas>
@@ -27,6 +175,7 @@
   <div id="toast" role="status"></div>
   <div id="hand" hidden aria-live="polite"></div>
   <div id="fps" hidden></div>
+  <div id="mon" hidden></div>
   <div id="prompt"></div>
   <div id="turn" hidden><i></i><b></b><span></span></div>
   <canvas id="gps" width="440" height="440" aria-label="Route map"></canvas>

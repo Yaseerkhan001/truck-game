@@ -1,5 +1,6 @@
 // Sky dome, sun and moon, clouds, stars, weather, rain and image based lighting.
 import * as THREE from 'three';
+import { FIRST } from './render.js';
 import { loadHDRI } from './hdri.js';
 import { U, lerp, clamp, smooth, damp, noise } from './util.js';
 const FL = new THREE.Color(.78, .86, 1);
@@ -50,7 +51,7 @@ export class Sky {
       }`,
     });
     const geo = new THREE.SphereGeometry(1, 48, 32);
-    this.dome = new THREE.Mesh(geo, mat); this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome);
+    this.dome = new THREE.Mesh(geo, mat); this.dome.frustumCulled = false; this.dome.renderOrder = FIRST.sky; /* last of the solid things: only where nothing hides it */ scene.add(this.dome);
     // Small scene used only to light everything from the sky
     this.envScene = new THREE.Scene(); const d2 = new THREE.Mesh(geo, mat); d2.scale.setScalar(50); d2.frustumCulled = false; this.envScene.add(d2);
     this.ground = new THREE.Mesh(new THREE.CircleGeometry(40, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial()); this.ground.position.y = -1.2; this.envScene.add(this.ground);

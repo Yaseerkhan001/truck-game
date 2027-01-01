@@ -32,6 +32,7 @@ details{margin-top:18px}summary{cursor:pointer;font-size:19px;font-weight:600;pa
 @media(prefers-reduced-motion:reduce){#limit.over{animation:none;background:#ffb3a6}}
 
 #hudx{color:#fff;min-height:16px;white-space:nowrap}
+#mon{position:absolute;right:14px;top:70px;z-index:3;background:#05080be0;color:#dbe7ee;border-radius:8px;padding:8px 10px;text-shadow:none;max-width:calc(100vw - 28px);pointer-events:none}#mon canvas{display:block;width:100%;max-width:420px;height:72px;border-radius:5px}#mon pre{margin:6px 0 0;font:500 11.5px/1.36 ui-monospace,Consolas,monospace;white-space:pre-wrap}
 #tele{position:absolute;left:20px;top:112px;margin:0;padding:10px 14px;background:#05080bd9;color:#d9f2e3;font:500 12px/1.35 ui-monospace,Consolas,monospace;border-radius:8px;text-shadow:none;max-width:calc(100vw - 40px);max-height:calc(100% - 130px);z-index:1;overflow:auto;pointer-events:auto}
 .note{margin:12px 0 6px;font-size:16px;opacity:.9}
 
