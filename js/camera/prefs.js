@@ -46,11 +46,7 @@ export const SHARED = {
   sndMaster: num('Overall volume', 0, 1, .05, .8),
   sndEngine: num('Engine and gearbox', 0, 1.5, .05, 1, '×'),
   sndRoad: num('Tyres and road', 0, 1.5, .05, 1, '×'),
-  sndTraffic: num('Convoy trucks', 0, 1.5, .05, 1, '×'),
-  sndWorld: num('Birds and water', 0, 1.5, .05, 1, '×'),
-  sndWeather: num('Wind, rain and thunder', 0, 1.5, .05, 1, '×'),
-  sndCab: num('Inside the cab', 0, 1.5, .05, 1, '×', 'Wipers, relays, rain on the roof, ventilation'),
-  sndUi: num('Messages and buttons', 0, 1.5, .05, 1, '×'),
+  sndCab: num('Inside the cab', 0, 1.5, .05, 1, '×', 'Switches, wipers, relays, ventilation'),
   // Mirrors
   crew: pick('Driver in the truck', 'all', [['all', 'Always'], ['out', 'From outside only'], ['off', 'Hidden']], 'The person at the wheel, with hands and arms in the cab view'),
   mirHud: flag('Mirrors on the screen', 0, 'Shows both mirrors at the edges of the picture'),
