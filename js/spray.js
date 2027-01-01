@@ -20,7 +20,7 @@ export class Spray {
     while (n > 1) { n--; const r = Math.random, drop = r() < .42, back = v * (drop ? .1 + r() * .45 : .55), out = side * (.4 + r() * 1.6) * (.4 + k) + (r() - .5) * .8, up = (drop ? 1 + r() * 3.4 : .5 + r() * 1.5) * (.35 + k); this.emit(x + (r() - .5) * .3 - S * .45, y + .1 + r() * .22, z + (r() - .5) * .3 - C * .45, S * back + C * out, up, C * back - S * out, drop ? .45 + r() * .4 : .7 + r() * .9 * (.5 + k), drop ? .035 + r() * .04 : .45 + r() * .45, drop ? 1 : 0); } this.q.set(key, n);
   }
   update(dt, truck, traffic, cam, col, night) {
-    this.n = 0; const wet = this.w.wet(), t = truck, from = this.i; if (wet > .12 && truck.offroad < .6) {
+    this.n = 0; const t = truck, fd = Math.abs(t.v) > .8 && !!this.w.ford?.(t.x, t.z), wet = fd ? 1 : this.w.wet(), from = this.i; if (fd || wet > .12 && truck.offroad < .6) {
       const s = Math.sin(t.yaw), c = Math.cos(t.yaw); let k = 0; for (const [f, o] of t.spec.tyres.filter(q => !q[3] || t.lift < .5)) this.tyre(k++, dt, t.x + s * f + c * o, t.z + c * f - s * o, t.yaw, t.v, wet, Math.sign(o));
       if (t.trailerOn) { const [hx, hz] = t.hitch(), S = Math.sin(t.tyaw), C = Math.cos(t.tyaw); for (const f of t.T.axles) for (const o of [.93, -.93]) this.tyre(k++, dt, hx + S * f + C * o, hz + C * f - S * o, t.tyaw, t.v, wet, Math.sign(o)); }
       for (const q of traffic.list) if (q.x != null && Math.hypot(q.x - cam.x, q.z - cam.z) < 85) { const S = Math.sin(q.yaw), C = Math.cos(q.yaw), one = q.d.wid < 1, big = q.d.len > 7 ? .8 : .45; for (const w of q.d.w) for (const o of one ? [0] : [-1, 1]) this.tyre(q.d.g.uuid + w.position.z + o, dt, q.x + S * w.position.z + C * o * q.d.wid * .42, q.z + C * w.position.z - S * o * q.d.wid * .42, q.yaw, q.v, wet * big, o); }

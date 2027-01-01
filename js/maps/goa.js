@@ -3,12 +3,13 @@
 const R2 = Math.SQRT1_2, G = (u, w, r) => r ? [Math.round((u - w) * R2), Math.round((u + w) * R2), r] : [Math.round((u - w) * R2), Math.round((u + w) * R2)];
 const at = (u, w, y) => [...G(u, w), y];
 export default {
-  id: 'goa', name: 'Belagavi to Goa', region: true, blurb: 'Two towns of streets, a ring road, a four-lane highway and bypass, a 5 km ghat down the Sahyadri hills and an expressway along the coast. Inspired by the area, not surveyed.',
+  id: 'goa', name: 'Belagavi to Goa', region: true, blurb: 'One big map: towns, highways, a 5 km ghat, a six-lane toll expressway down the Sahyadri hills, and off-road tracks to a quarry, a forest camp and a mine. Inspired by the area, not surveyed.',
   seed: 23, driveSide: -1, half: 4200, limit: 60, townLimit: 40, sea: 4930, hours: true,
   langs: { plateau: ['en', 'kn', 'hi'], coast: ['en', 'mr', 'hi'] },
   rocks: [-1330, -640, 460, 1260],
   river: [[900, 2700], [-300, 2350], [-1300, 2560], [-1950, 2430], [-2560, 2060], [-3300, 2050], [-4600, 2300]],
   nodes: {
+    X1: { at: [1500, -560, 311], name: 'Expressway Junction', signal: true }, X2: { at: [-1500, 3180, 23], name: 'Coast Interchange', signal: true }, W0: { at: [-2050, 820, 47], name: 'Forest Gate' }, W1: { at: [-2900, 700, 46], name: 'Mollem Cross' },
     E1: { at: [4050, -2720, 322], signal: true, name: 'Hubballi Junction' }, E2: { at: [3950, -3130, 321], name: 'Autonagar Junction' }, N1: { at: [2800, -4060, 326], name: 'Kakati Junction' }, N2: { at: [1500, -3420, 324], name: 'Hindalga Cross' }, N3: { at: [60, -2900, 317], name: 'Desur Cross' },
     B2: { at: [2960, -3600, 320], signal: true, name: 'Sadashiv Nagar Cross' }, D2: { at: [2450, -3600, 319], name: 'Cantonment Cross' }, G1: { at: [1950, -2660, 314], name: 'Angol Cross' }, G2: { at: [1950, -3170, 318], signal: true, name: 'Hanuman Nagar Cross' }, G3: { at: [1950, -3600, 320], name: 'Camp Corner' },
     M2: { at: [3140, -260, 312], name: 'Desur Bypass Junction' }, Q: { at: G(1180, 4560, 0).slice(0, 2).concat(8), name: 'Panaji Cross', signal: true },
@@ -38,7 +39,16 @@ export default {
     { id: 'orr3', name: 'Outer Ring Road', kind: 'dual', from: 'N1', to: 'N2', pts: [[2200, -4080, 300], [1650, -3800, 240]], heights: [[1, 325], [2, 325]], limit: 80 },
     { id: 'orr4', name: 'Ring Road West', kind: 'two', from: 'N2', to: 'N3', pts: [[1000, -3420, 300], [520, -2960, 260]], heights: [[1, 322], [2, 318]], limit: 60 },
     { id: 'byp', name: 'NH 48 Bypass', kind: 'dual', from: 'E1', to: 'M2', pts: [[4080, -2000, 500], [3900, -900, 400], [3560, -230, 260]], heights: [[1, 318], [2, 314], [3, 312]], limit: 80 },
-    { id: 'byp2', name: 'NH 48 Bypass', kind: 'dual', from: 'M2', to: 'T', pts: [[2500, -230, 500], [1500, -560, 500], [600, -480, 400]], heights: [[1, 312], [2, 312], [3, 313]], limit: 80 },
+    { id: 'byp2', name: 'NH 48 Bypass', kind: 'dual', from: 'M2', to: 'X1', pts: [[2500, -230, 500]], heights: [[1, 312]], limit: 80 }, { id: 'byp3', name: 'NH 48 Bypass', kind: 'dual', from: 'X1', to: 'T', pts: [[600, -480, 400]], heights: [[1, 313]], limit: 80 },
+    // Six lanes from the plateau to the coast, on viaducts where the hill falls away
+    { id: 'sx', late: true, name: 'Sahyadri Expressway', kind: 'six', from: 'X1', to: 'X2', pts: [[1250, 100, 500], [900, 700, 420], [780, 1300, 420], [1350, 2150, 600], [1950, 2950, 600], [2550, 3950, 230], [1500, 3850, 500], [800, 3950, 600], [100, 3900, 600], [-800, 3550, 500]], heights: [[.1, 311], [1, 312], [2, 311], [3, 303], [4, 251], [5, 212], [5.55, 204], [6, 185], [7, 141], [8, 104], [9, 68], [10, 31]], limit: 100, decks: [{ at: 2590, half: 380, tall: 1 }, { at: 3155, half: 85, tall: 1 }, { at: 3640, half: 300, tall: 1 }, { at: 5110, half: 460, tall: 1 }, { at: 6845, half: 1225, tall: 1 }] },
+    // The coast highway behind the beaches
+    { id: 'cw1', name: 'NH 66', kind: 'dual', from: 'C1', to: 'W0', pts: [], heights: [], limit: 80 }, { id: 'cw2', name: 'NH 66', kind: 'dual', from: 'W0', to: 'W1', pts: [], heights: [[.5, 52]], limit: 80 },
+    { id: 'cw3', name: 'NH 66', kind: 'dual', from: 'W1', to: 'P', pts: [[-3550, 1500, 360], [-3250, 2500, 400]], heights: [[1, 17], [1.3, 11], [1.8, 10], [2, 11]], limit: 80, decks: [{ f: [-3385, 2050], half: 130 }], river: true },
+    // Off the tarmac: mud, ruts and water crossings
+    { id: 'qt', late: true, name: 'Quarry Track', kind: 'dirt', from: 'N3', to: 'N2', pts: [[-500, -3330, 90], [-1250, -3480, 110], [-1520, -3800, 70], [-1250, -4010, 90], [-500, -3900, 120], [300, -3880, 120], [950, -3960, 110]], heights: [[1, 305], [2, 321], [3, 316], [4, 305], [5, 305], [6, 323], [7, 308]], limit: 40, slow: .6, fords: [.155, .62] },
+    { id: 'ft', late: true, name: 'Forest Track', kind: 'dirt', from: 'W1', to: 'W0', pts: [[-2770, 200, 90], [-2770, -560, 90], [-2960, -900, 60], [-2660, -1010, 50], [-2590, -380, 80], [-2290, 230, 90]], heights: [[1, 43], [2, 50], [3, 58], [4, 60], [5, 53], [6, 46]], limit: 30, slow: .55, fords: [.13, .8] },
+    { id: 'mt', late: true, name: 'Mine Track', kind: 'dirt', from: 'M2', pts: [[3110, 60, 60], [2980, 480, 90], [2860, 840, 80], [2780, 1120, 80], [2850, 1480, 45], [2560, 1540, 50], [2300, 1330]], heights: [[1, 314], [2, 322], [3, 319], [4, 338], [5, 360], [6, 378], [7, 388]], limit: 30, slow: .5, fords: [.27], circle: true },
     { id: 'nh', name: 'NH 748', kind: 'dual', from: 'A', to: 'K', pts: [[2950, -2000, 270], [2300, -1350, 300], [1400, -1250, 320], [700, -1700, 280]], heights: [[.5, 314.5], [1.12, 314], [1.54, 321.2], [1.96, 313.5], [2.4, 311], [3, 309], [4, 309]], soft: 22, limit: 80, decks: [{ f: [2600, -1650], half: 31 }], slow: .95, zones: [[0, 420, 50]] },
     { id: 'x1', kind: 'slip', name: 'Mill Road exit', slip: { road: 'nh', near: [2600, -1650], ds: -330, dir: 1 }, to: 'I2' }, { id: 'n1', kind: 'slip', name: 'NH 748', from: 'I2', slip: { road: 'nh', near: [2600, -1650], ds: 330, dir: 1, end: 1 } },
     { id: 'x2', kind: 'slip', name: 'Mill Road exit', slip: { road: 'nh', near: [2600, -1650], ds: 330, dir: -1 }, to: 'I1' }, { id: 'n2', kind: 'slip', name: 'NH 748', from: 'I1', slip: { road: 'nh', near: [2600, -1650], ds: -330, dir: -1, end: 1 } },
@@ -54,20 +64,23 @@ export default {
     { id: 'por', name: 'Harbour Road', kind: 'street', from: 'P', pts: [G(-150, 4600, 140), G(-560, 4640)], heights: [[1, 5.5], [2, 5.2]], limit: 30, circle: true },
     { id: 'pan', name: 'Beach Road', kind: 'two', from: 'P', to: 'Q', pts: [G(420, 4600, 200)], heights: [[1, 6]], limit: 50 },
     { id: 'bea', name: 'Miramar Road', kind: 'street', from: 'Q', pts: [G(1450, 4400, 260), G(1900, 3900)], heights: [[1, 9], [2, 11]], limit: 40, ends: 'Miramar', circle: true, urban: [0, .8] },
-    { id: 'exp', name: 'Coast Expressway', kind: 'dual', from: 'F', to: 'Q', pts: [G(430, 1480, 260), G(1000, 1950, 380), G(1200, 2750, 500), G(1180, 3600, 600)], heights: [[1, 34], [2, 25], [2.6, 14], [3.3, 13], [4, 11]], limit: 90, decks: [{ f: [-907, 2478], half: 104 }], river: true },
+    { id: 'exp2', name: 'Coast Expressway', kind: 'dual', from: 'X2', to: 'Q', pts: [G(1180, 3600, 600)], heights: [[1, 15]], limit: 90 },
+    { id: 'exp', name: 'Coast Expressway', kind: 'dual', from: 'F', to: 'X2', pts: [G(430, 1480, 260), G(1000, 1950, 380), G(1200, 2750, 500)], heights: [[1, 34], [2, 25], [2.6, 15], [3, 15]], limit: 90, decks: [{ f: [-907, 2478], half: 104 }], river: true },
   ],
   water: { size: [26000, 26000], at: [-9000, 1, 9000] },
   signs: {
-    A: { nh: 'Goa', hub: 'Hubballi', ave: 'Kolhapur', st1: 'City Centre' }, E1: { hub: 'City Centre', orr: 'Kolhapur', byp: 'Goa' }, E2: { orr: 'Goa', orr2: 'Kolhapur', ind: 'Udyambag' }, N1: { orr2: 'Hubballi', orr3: 'Vengurla', kop2: 'City Centre' }, N2: { orr3: 'Kolhapur', orr4: 'Dharwad', fort2: 'City Centre' }, N3: { orr4: 'Kolhapur', dhw: 'Goa' }, M2: { byp: 'Hubballi', mill4: 'Sugar Mill', byp2: 'Goa' }, Q: { exp: 'Belagavi', pan: 'Zuari Port', bea: 'Panaji' },
+    X1: { byp2: 'Hubballi', byp3: 'Ghat Road', sx: 'Panaji' }, X2: { sx: 'Belagavi', exp: 'Ponda', exp2: 'Panaji' }, W0: { cw1: 'Ponda', cw2: 'Zuari Port', ft: 'Forest Camp' }, W1: { cw2: 'Ponda', cw3: 'Zuari Port', ft: 'Forest Camp' },
+    A: { nh: 'Goa', hub: 'Hubballi', ave: 'Kolhapur', st1: 'City Centre' }, E1: { hub: 'City Centre', orr: 'Kolhapur', byp: 'Goa' }, E2: { orr: 'Goa', orr2: 'Kolhapur', ind: 'Udyambag' }, N1: { orr2: 'Hubballi', orr3: 'Vengurla', kop2: 'City Centre' }, N2: { orr3: 'Kolhapur', orr4: 'Dharwad', fort2: 'City Centre', qt: 'Stone Quarry' }, N3: { orr4: 'Kolhapur', dhw: 'Goa', qt: 'Stone Quarry' }, M2: { byp: 'Hubballi', mill4: 'Sugar Mill', byp2: 'Goa', mt: 'Ore Mine' }, Q: { exp2: 'Belagavi', pan: 'Zuari Port', bea: 'Panaji' },
     B2: { kop: 'Goa', kop2: 'Kolhapur', sad: 'City Centre' }, D2: { sad: 'Kolhapur', cant: 'Goa', high: 'Vengurla' }, G1: { angol: 'City Centre', nehru: 'Vengurla' }, G2: { fort: 'Udyambag', fort2: 'Vengurla', nehru: 'Goa', camp: 'Kolhapur' }, G3: { camp: 'Goa', high: 'City Centre' }, B: { ind: 'Hubballi', kop: 'Kolhapur', ave: 'Goa', st2: 'City Centre' }, C: { st1: 'Hubballi', st3: 'Vengurla', mill1: 'Sugar Mill', angol: 'Vengurla' }, D: { fort: 'Vengurla', st2: 'Udyambag', st3: 'Goa', cant: 'Kolhapur' },
-    K: { nh: 'Belagavi', sh: 'Goa', dhw: 'Dharwad' }, T: { sh: 'Belagavi', ghat: 'Goa', old: 'Old Ghat', byp2: 'Hubballi' }, F: { ghat: 'Belagavi', old: 'Old Ghat', co1: 'Zuari Port', exp: 'Panaji' }, C1: { co1: 'Belagavi', co2: 'Zuari Port', pon: 'Kundaim' }, C2: { co2: 'Belagavi', co3: 'Zuari Port', pon: 'Kundaim' }, P: { co3: 'Belagavi', por: 'Zuari Port', pan: 'Panaji' }, I1: { mill1: 'Belagavi', mill2: 'Sugar Mill' }, I2: { mill2: 'Belagavi', mill3: 'Sugar Mill' },
+    K: { nh: 'Belagavi', sh: 'Goa', dhw: 'Dharwad' }, T: { sh: 'Belagavi', ghat: 'Goa', old: 'Old Ghat', byp3: 'Hubballi' }, F: { ghat: 'Belagavi', old: 'Old Ghat', co1: 'Zuari Port', exp: 'Panaji' }, C1: { co1: 'Belagavi', co2: 'Zuari Port', pon: 'Kundaim', cw1: 'Forest Camp' }, C2: { co2: 'Belagavi', co3: 'Zuari Port', pon: 'Kundaim' }, P: { co3: 'Belagavi', por: 'Zuari Port', pan: 'Panaji', cw3: 'Forest Camp' }, I1: { mill1: 'Belagavi', mill2: 'Sugar Mill' }, I2: { mill2: 'Belagavi', mill3: 'Sugar Mill' },
   },
   boards: [
     { road: 'nh', s: 560, dir: 1, gantry: 1, rows: [[0, 'Goa', '8 km'], [-.7, 'Sugar Mill']] }, { road: 'nh', s: 1700, dir: -1, gantry: 1, rows: [[0, 'Belagavi', '2 km'], [-.7, 'Sugar Mill']] }, { road: 'nh', s: 2860, dir: 1, blue: 1, rows: [[-.7, 'Sahyadri Dhaba', 'Diesel']] },
+    { road: 'sx', s: 250, dir: 1, gantry: 1, rows: [[0, 'Panaji', '10 km']] }, { road: 'sx', s: -260, dir: -1, gantry: 1, rows: [[0, 'Belagavi', '12 km']] },
     { road: 'ghat', s: 560, dir: 1, lines: ['Welcome to Goa'], col: 'blue' }, { road: 'ghat', s: 700, dir: -1, lines: ['Welcome to Karnataka'], col: 'blue' },
   ],
   repairs: [
-    { id: 'fix1', road: 'byp', f: .5, side: -1, name: 'Bypass Truck Works' }, { id: 'fix2', road: 'sh', f: .72, side: -1, name: 'Ghat View Motors' }, { id: 'fix3', road: 'co1', f: .5, side: 1, name: 'Sahyadri Truck Works', lang: 'mr' }, { id: 'fix4', road: 'exp', f: .62, side: -1, name: 'Coast Truck Works', lang: 'mr' },
+    { id: 'fix1', road: 'byp', f: .5, side: -1, name: 'Bypass Truck Works' }, { id: 'fix2', road: 'sh', f: .72, side: -1, name: 'Ghat View Motors' }, { id: 'fix3', road: 'co1', f: .5, side: 1, name: 'Sahyadri Truck Works', lang: 'mr' }, { id: 'fix4', road: 'exp2', f: .5, side: -1, name: 'Coast Truck Works', lang: 'mr' },
   ],
   closures: ['co2', 'pon'], towns: [],
   depots: [
@@ -77,9 +90,13 @@ export default {
     { id: 'ponda', road: 'pon', f: .5, side: -1, name: 'Kundaim Cold Store', lang: 'mr', half: 48, depth: 72, kind: 'factory' },
     { id: 'kakati', road: 'orr3', f: .5, side: -1, name: 'Kakati Logistics Park', half: 52, depth: 76, kind: 'containers' },
     { id: 'panaji', road: 'pan', f: .62, side: -1, name: 'Panaji Market Yard', lang: 'mr', half: 48, depth: 72, kind: 'bricks' },
+    { id: 'quarry', road: 'qt', f: .47, side: -1, name: 'Kakati Stone Quarry', half: 46, depth: 70, kind: 'bricks' },
+    { id: 'camp', road: 'ft', f: .47, side: -1, name: 'Mollem Timber Camp', lang: 'mr', half: 44, depth: 68, kind: 'bricks' },
+    { id: 'mine', road: 'mt', f: .36, side: -1, name: 'Sahyadri Ore Mine', half: 46, depth: 70, kind: 'bricks' },
     { id: 'zuari', road: 'por', f: .66, side: -1, name: 'Zuari Port Yard', lang: 'mr', half: 54, depth: 80, kind: 'containers' },
   ],
-  fuels: [{ road: 'nh', f: 2980, side: -1, name: 'Sahyadri Dhaba', pumps: 'Sahyadri Fuels', half: 58, depth: 52 }, { road: 'co3', f: 820, side: 1, name: 'Zuari Dhaba', lang: 'mr', pumps: 'Coast Fuels', half: 58, depth: 52 }, { road: 'byp2', f: .42, side: -1, name: 'Bypass Dhaba', pumps: 'Sahyadri Fuels', half: 58, depth: 52 }, { road: 'exp', f: .3, side: -1, name: 'Expressway Dhaba', lang: 'mr', pumps: 'Coast Fuels', half: 58, depth: 52 }],
+  fuels: [{ road: 'nh', f: 2980, side: -1, name: 'Sahyadri Dhaba', pumps: 'Sahyadri Fuels', half: 58, depth: 52 }, { road: 'co3', f: 820, side: 1, name: 'Zuari Dhaba', lang: 'mr', pumps: 'Coast Fuels', half: 58, depth: 52 }, { road: 'byp2', f: .6, side: -1, name: 'Bypass Dhaba', pumps: 'Sahyadri Fuels', half: 58, depth: 52 }, { road: 'exp', f: .45, side: -1, name: 'Expressway Dhaba', lang: 'mr', pumps: 'Coast Fuels', half: 58, depth: 52 }],
   places: [{ kind: 'mill', road: 'mill4', s: 300, lat: -96 }, { kind: 'church', road: 'co2', s: 770, lat: -34 }, { kind: 'cranes', road: 'por', s: 440, lat: -325 }],
-  toll: { road: 'nh', s: 1820, name: 'Hattargi Toll Plaza' },
+  // fee: times the usual price
+  tolls: [{ road: 'nh', s: 1820, name: 'Hattargi Toll Plaza' }, { road: 'sx', f: .05, name: 'Sahyadri Expressway Toll', fee: 1.8 }, { road: 'exp', f: .2, name: 'Coast Expressway Toll', fee: 1.2 }],
 };

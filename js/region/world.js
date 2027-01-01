@@ -7,6 +7,7 @@ import { Net } from '../net/net.js';
 import { Land } from './land.js';
 import { Roads } from './roads.js';
 import { Street } from './street.js';
+import { cutFords, rut, mud, dips, soak, FORD } from './trail.js';
 import { RegionBuildings } from './build.js';
 import { Flora } from './flora.js';
 import { World } from '../world.js';
@@ -46,9 +47,10 @@ export class RegionWorld {
   // Turn the places written in the map file into distances along the roads
   resolve() {
     const net = this.net, map = this.map, side = map.driveSide; this.sites = []; const put = (o, extra) => { const r = net.byId[o.road], s = o.f > 1 ? o.f : r.len * o.f, sd = o.side ?? side; this.level(r, s, o.half + 8); const S = new Site(r.path, { near: r.hw - .7, ...o, ...extra, s, side: sd }); S.road = r; S.y = r.path.at(s).y + net.cross(r, s, r.hw, 0) - .02; this.sites.push(S); return S; };
+    for (const t of map.tolls ?? []) { const r = net.byId[t.road]; t.s ??= r.len * t.f; (r.tolls ??= []).push(t); this.level(r, t.s, 40); }
     this.depots = map.depots.map(d => put(d)); this.fuels = map.fuels.map(f => put({ ...f, side: f.side }, { fuel: true })); this.repairs = (map.repairs ?? []).map(f => put({ half: 19, depth: 34, ...f }, { repair: true })); for (const s of this.sites) { s.pump = { x: s.x, z: s.z }; }
     for (const r of net.roads) { r.townS = (r.towns ?? []).map(t => ({ ...t, s: r.len * t.f })); r.urbanS = (r.urban ? [r.urban] : []).map(([a, b]) => [Math.max(r.t0 + 4, a * r.len), Math.min(r.len - r.t1 - 4, b * r.len)]); for (const t of r.townS) r.urbanS.push([t.s - t.half, t.s + t.half]); r.lampS = r.urbanS.map(q => [...q]); r.pullS = (r.pulls ?? []).map((f, i) => { const s = this.straight(r, r.len * f), sd = i % 2 ? 1 : -1; put({ road: r.id, f: s, side: sd, half: 24, depth: 6.4, near: r.hw - .7, lane: true, pull: true, name: '' }); return { s, side: sd }; }); }
-    this.rows = null;
+    for (const r of net.roads) if (r.pf.loose) cutFords(r); this.rows = null;
   }
   straight(r, s) { let b = 1e9, q = s; const o = {}; for (let d = -160; d <= 160; d += 10) { let k = 0; for (let e = -30; e <= 30; e += 10) k = Math.max(k, Math.abs(r.path.at(s + d + e, 0, o).k)); k += Math.abs(d) * 1e-5; if (k < b) { b = k; q = s + d; } } return q; }
   // Even out the slope beside a yard, so that its gate is level with the road
@@ -85,13 +87,16 @@ export class RegionWorld {
     const wet = U.uWet.value, y0 = this.who?.y ?? null, S = this.force ? SURFACES[this.force] : null, set = (a, b, t) => S ? mix(w.surf, S, S, 0) : (mix(w.surf, SURFACES[a], SURFACES[b], t), (AIR.aqua < 1 && b === 'wet' || AIR.white > .02) && paved(w.surf)); w.loose = 0; w.gx = w.gz = 0;
     const m = this.nodeAt(x, z, y0); if (m) { set('asphalt', 'wet', wet); w.gy = m.y + bumps(x * 2.2, z * 2.2) * w.surf.rough; return; }
     const n = this.net.near(x, z, 6, y0, this.so ??= {}); if (n && n.edge < 2.3 && !n.beyond) { const r = n.road, W = r.hw, l = clamp(n.d, -W, W), c = Math.abs(l) > r.pf.med ? -.012 * Math.sign(l) * this.net.crown(r, n.s) - n.b : -n.b; let g = n.g, y = n.y + this.net.cross(r, n.s, l, n.b);
-      if (n.edge <= 0) { const k = this.works.of(r); if (k) { const q = k.along(n.s, this.wq ??= {}), e = clamp((4.7 - Math.abs(n.d)) / .4, 0, 1); y += q.h * e + k.hole(x, z); g += q.g * e; } if (n.edge < -.5 || r.pf.kerb) set('asphalt', 'wet', wet); else set('gravel', 'mud', wet * .3); w.gx = g * n.tx - c * n.tz; w.gz = g * n.tz + c * n.tx; }
+      if (r.pf.loose) { if (n.edge < 1) { const wd = dips(r).some(d => Math.abs(d.s - n.s) < FORD && n.y < d.y); y += rut(r, n.s, n.d) - (n.edge > 0 ? .3 * n.edge : 0); w.loose = 1; w.gx = g * n.tx; w.gz = g * n.tz; set('dirt', 'mud', wd ? .35 : clamp(mud(r, n.s, n.g) * .5 + wet * .22, 0, .6)); if (wd) { w.surf.crr += .03; w.surf.name = 'Water'; } } else y = null; }
+      else if (n.edge <= 0) { const k = this.works.of(r); if (k) { const q = k.along(n.s, this.wq ??= {}), e = clamp((4.7 - Math.abs(n.d)) / .4, 0, 1); y += q.h * e + k.hole(x, z); g += q.g * e; } if (n.edge < -.5 || r.pf.kerb) set('asphalt', 'wet', wet); else set('gravel', 'mud', wet * .3); w.gx = g * n.tx - c * n.tz; w.gz = g * n.tz + c * n.tx; }
       else if (r.pf.kerb && n.edge < 2.1) { if (this.sites.some(s => s.dist(x, z) < .1)) { set('concrete', 'wet', wet); } else { y += .16 * clamp(n.edge / .25, 0, 1); set('concrete', 'wet', wet); } w.gx = g * n.tx; w.gz = g * n.tz; }
       else if (n.edge < .9) { const t = this.terrain.height(x, z), f = clamp(n.edge / .9, 0, 1); y = lerp(y, Math.max(t, y - .4), f); w.gx = g * n.tx; w.gz = g * n.tz; w.loose = n.edge > .2 ? 1 : 0; set('gravel', 'mud', wet * .5); for (const s of this.sites) if (s.dist(x, z) < .1) { w.loose = 0; set('concrete', 'wet', wet); y = lerp(n.y + this.net.cross(r, n.s, l, n.b), s.y, f); } }
       else y = null; if (y != null) { w.gy = y + bumps(x * 2.2, z * 2.2) * w.surf.rough + bumps(x * .4 + 90, z * .4) * w.surf.rough * 1.4; return; } }
     for (const s of this.sites) { const d = s.dist(x, z); if (d < 1.2) { const t = this.terrain.height(x, z); w.gy = lerp(s.y, t, d / 1.2) + bumps(x * 1.7, z * 1.7) * .003; set(s.fuel || s.lane ? 'asphalt' : 'concrete', 'wet', wet); w.loose = d > .3 ? 1 : 0; return; } }
     const y = this.ground(x, z), e = .7; w.gx = (this.ground(x + e, z) - y) / e; w.gz = (this.ground(x, z + e) - y) / e; w.loose = 1; const sand = y < 5 && this.beach(x, z); set(sand ? 'gravel' : 'dirt', 'mud', clamp(wet * 1.3, 0, 1)); w.gy = y + bumps(x * 2.2, z * 2.2) * w.surf.rough + bumps(x * .5, z * .5) * w.surf.rough * 1.5;
   }
+  // Is this place in a water crossing?
+  ford(x, z) { const n = this.net.near(x, z, 6, null, this.fo ??= {}); return !!n && !!n.road.fordS && n.edge < 2 && n.road.fordS.some(d => Math.abs(d.s - n.s) < FORD); }
   beach(x, z) { this.terrain.base(x, z); return this.terrain.coast > -200; }
   lead(t) { return this.traffic?.ahead(t) ?? null; }
   isOff(x, z) { const n = this.net.near(x, z, 6, this.who?.y ?? null, this.io ??= {}); if (n && n.edge < .2 && !n.beyond) return false; if (this.nodeAt(x, z)) return false; return !this.sites.some(s => s.dist(x, z) < .3); }
@@ -113,6 +118,6 @@ export class RegionWorld {
   show(on) { this.group.visible = on; this.veg.group.visible = on; }
   // Bring in what is near the eye. all: at once, before the picture is shown
   stream(p, quality, all, dist = quality + 1) { this.terrain.update(p, all, [180, 250, 560, 680, 800][dist]); if (all) this.veg.warm = false; this.veg.update(p, quality, all); this.veg.limit(p, FARTREE[dist]); const m = Math.hypot(p.x - this.eye.x, p.z - this.eye.z), up = Math.abs(p.y - this.eye.y) > 2.5; if (m < 9 && !up && !all) { if (this.terrain.swapped && this.hz) this.terrain.hide(this.hz); return; } this.eye.copy(p); const H = this.hz ??= this.terrain.horizon(); H.look(p.x, p.y, p.z); this.terrain.hide(H); const k = [.42, .55, .8, 1, 1.25][dist]; for (const c of this.culled) { const d = Math.hypot(c.x - p.x, c.z - p.z); show(c, d < c.far * k && !(d > 130 && !c.live && H.covers(c))); for (const [b, id, a, l] of c.low ?? []) b.setGeometryIdAt(id, dist < 2 && d > 190 ? l : a); } }
-  update(dt) { this.time += dt; this.works.update(); for (const g of this.street.sig) { const p = this.light(g.n, g.ph); for (const k of 'ryg') g.mats[k].emissiveIntensity = k === p ? 7 : .06; } for (const g of this.street.gates ?? []) { const w = g.open ? 1 : 0; if (g.k !== w) { g.k = clamp(g.k + (w ? 1 : -1) * dt * 1.6, 0, 1); g.arm.rotation.z = -g.k * 1.45; g.arm.updateMatrixWorld(); g.box.box.open = g.k > .6; } } }
+  update(dt) { this.time += dt; if (this.soaked !== U.uWet.value) soak(this.soaked = U.uWet.value); this.works.update(); for (const g of this.street.sig) { const p = this.light(g.n, g.ph); for (const k of 'ryg') g.mats[k].emissiveIntensity = k === p ? 7 : .06; } for (const g of this.street.gates ?? []) { const w = g.open ? 1 : 0; if (g.k !== w) { g.k = clamp(g.k + (w ? 1 : -1) * dt * 1.6, 0, 1); g.arm.rotation.z = -g.k * 1.45; g.arm.updateMatrixWorld(); g.box.box.open = g.k > .6; } } }
 }
 function hit(b, x, z, r) { const dx = x - b.x, dz = z - b.z, u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c, eu = u - clamp(u, -b.hw, b.hw), ev = v - clamp(v, -b.hd, b.hd), d = Math.hypot(eu, ev); if (d >= r) return null; let a = eu / (d || 1), e = ev / (d || 1), dp = r - d; if (d < 1e-4) { const px = b.hw - Math.abs(u), pz = b.hd - Math.abs(v); px < pz ? (a = Math.sign(u), e = 0, dp = px + r) : (a = 0, e = Math.sign(v), dp = pz + r); } return [a * b.c + e * b.s, -a * b.s + e * b.c, Math.min(dp, .5)]; }

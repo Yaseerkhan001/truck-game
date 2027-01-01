@@ -6,7 +6,7 @@ const PROFILE = {
   // hw: paved half width. med: half width of the median. lanes: distance of each lane's centre from the axis, slow lane first. sh: shoulder outside the edge line. v: design speed in km/h
   two: { hw: 5.3, med: 0, lanes: [1.85], edge: 3.75, v: 60 }, street: { hw: 6.2, med: 0, lanes: [2.0], edge: 5.9, v: 40, kerb: 1 }, narrow: { hw: 3.5, med: 0, lanes: [1.6], edge: 3.15, v: 40 },
   dual: { hw: 11.2, med: 1.6, lanes: [7.55, 3.95], edge: 9.4, v: 90 }, avenue: { hw: 9.6, med: .9, lanes: [7.0, 3.2], edge: 9.1, v: 50, kerb: 1 }, six: { hw: 15.6, med: 2, lanes: [12.0, 8.3, 4.6], edge: 13.9, v: 110 },
-  slip: { hw: 3.4, med: 0, lanes: [0], edge: 2.3, v: 45, oneway: 1 }, dirt: { hw: 3.6, med: 0, lanes: [1.6], edge: 9, v: 30, loose: 1 },
+  slip: { hw: 3.4, med: 0, lanes: [0], edge: 2.3, v: 45, oneway: 1 }, dirt: { hw: 3.8, med: 0, lanes: [1.6], edge: 9, v: 30, loose: 1 },
 };
 export const profile = kind => PROFILE[kind];
 
