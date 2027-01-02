@@ -3,7 +3,7 @@
 const R2 = Math.SQRT1_2, G = (u, w, r) => r ? [Math.round((u - w) * R2), Math.round((u + w) * R2), r] : [Math.round((u - w) * R2), Math.round((u + w) * R2)];
 const at = (u, w, y) => [...G(u, w), y];
 export default {
-  id: 'goa', name: 'Belagavi to Goa', region: true, blurb: 'One big map: towns, highways, a 5 km ghat, a six-lane toll expressway down the Sahyadri hills, and off-road tracks to a quarry, a forest camp and a mine. Inspired by the area, not surveyed.',
+  id: 'goa', name: 'Belagavi to Goa', region: true, short: 'Highways, a ghat road, toll expressways and forest tracks down to the sea.', blurb: 'One big map: towns, highways, a 5 km ghat, a six-lane toll expressway down the Sahyadri hills, and off-road tracks to a quarry, a forest camp and a mine. Inspired by the area, not surveyed.',
   seed: 23, driveSide: -1, half: 4200, limit: 60, townLimit: 40, sea: 4930, hours: true,
   langs: { plateau: ['en', 'kn', 'hi'], coast: ['en', 'mr', 'hi'] },
   rocks: [-1330, -640, 460, 1260],
