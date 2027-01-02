@@ -235,6 +235,15 @@
   </section>
 </div>
 <div id="set" role="dialog" aria-label="Settings" hidden></div>
-<script type="module" src="js/main.js"></script>
+<script type="module">
+// A browser keeps files for some minutes, so after an update it can hold a mix of old and new ones. version.json is always asked for fresh:
+// when it names another version than last time, every file is fetched again and the page starts over, once
+const KEY = 'ghatraja.build', say = t => document.getElementById('loadt').textContent = t, ask = async () => { const r = await fetch('version.json', { cache: 'no-store', signal: AbortSignal.timeout(4000) }); if (!r.ok) throw 0; return r.json(); };
+const renew = async v => { say('Getting the new version'); const L = [location.pathname, ...v.files]; for (let i = 0; i < L.length; i += 24) await Promise.all(L.slice(i, i + 24).map(async f => { const r = await fetch(f, { cache: 'reload' }); if (!r.ok) throw 0; await r.arrayBuffer(); })); localStorage.setItem(KEY, v.b); location.reload(); return true; };
+// Called when the game could not start: one more try with fresh files
+globalThis.heal = async () => { try { if (sessionStorage.getItem(KEY)) return false; sessionStorage.setItem(KEY, '1'); return await renew(await ask()); } catch { return false; } };
+let wait = false; try { const v = await ask(), was = localStorage.getItem(KEY); if (was !== v.b) { if (was || localStorage.getItem('ghatraja.v1')) wait = await renew(v); else localStorage.setItem(KEY, v.b); } } catch {}
+if (!wait) import('./js/main.js').catch(async e => { console.error(e); if (!await heal()) say('The game could not start: ' + e.message); });
+</script>
 </body>
 </html>
