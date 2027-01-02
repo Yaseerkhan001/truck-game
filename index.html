@@ -131,6 +131,7 @@
 <link rel="modulepreload" href="js/traffic/sim.js">
 <link rel="modulepreload" href="js/traffic/graph.js">
 <link rel="modulepreload" href="js/traffic/people.js">
+<link rel="modulepreload" href="js/police/force.js">
 <link rel="modulepreload" href="js/traffic/events.js">
 <link rel="modulepreload" href="js/post.js">
 <link rel="modulepreload" href="js/reflect.js">
@@ -165,6 +166,8 @@
 <link rel="modulepreload" href="js/convoy/client.js">
 <link rel="modulepreload" href="js/convoy/remote.js">
 <link rel="modulepreload" href="js/ui/cabin.js">
+<link rel="modulepreload" href="js/police/papers.js">
+<link rel="modulepreload" href="js/police/desk.js">
 <!-- /files -->
 </head>
 <body>
@@ -179,6 +182,7 @@
 <div id="saves" role="dialog" aria-label="Saved games" hidden></div>
 <div id="mapv" role="dialog" aria-label="World map" hidden></div>
 <div id="svc" role="dialog" aria-label="Truck workshop" hidden></div>
+<div id="crew" role="dialog" aria-label="Driver and papers" hidden></div>
 <div id="photo" role="dialog" aria-label="Photo mode" hidden></div>
 <section id="shop" aria-label="Workshop" hidden></section>
 <div id="hud" hidden>
@@ -188,6 +192,9 @@
   <div id="fps" hidden></div>
   <div id="mon" hidden></div>
   <div id="prompt"></div>
+  <div id="cop" role="status" hidden><b></b><span></span><u hidden><i></i></u></div>
+  <div id="talk" role="status"></div>
+  <section id="check" aria-label="Vehicle check" hidden></section>
   <div id="turn" hidden><i></i><b></b><span></span></div>
   <button id="gpsb" aria-label="Open the map" title="Open the map"><canvas id="gps" width="440" height="440"></canvas></button>
   <canvas id="park" width="240" height="330" aria-label="Truck and trailer from above, with distances behind" hidden></canvas>

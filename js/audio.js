@@ -6,7 +6,7 @@ import { engineLoop, hornLoop, starterLoop, gearLoop, noise, grains, echo } from
 const BANDS = [620, 860, 1180, 1580, 2050], BUSES = { engine: 'sndEngine', tyre: 'sndRoad', traffic: 'sndTraffic', cabin: 'sndCab' }, OUT = ['engine', 'tyre', 'traffic'];
 const VOICES = 5, MAXSHOT = 28, SPEED = 343;
 // Which engine a road user has, and loudness
-const KIND = { car: ['car', .5], suv: ['car', .6], sports: ['car', .9], van: ['car', .7], pickup: ['car', .7], ambulance: ['car', .7], police: ['car', .7], auto: ['auto', .55], bike: ['bike', .6], scooter: ['auto', .4], bus: ['six', 1.1], coach: ['six', 1.1], lorry: ['six', 1.2], tanker: ['six', 1.2], artic: ['six', 1.3], fire: ['six', 1.2], farm: ['six', .8] };
+const KIND = { car: ['car', .5], suv: ['car', .6], sports: ['car', .9], van: ['car', .7], pickup: ['car', .7], ambulance: ['car', .7], police: ['car', .7], patrol: ['car', .7], pbike: ['bike', .6], auto: ['auto', .55], bike: ['bike', .6], scooter: ['auto', .4], bus: ['six', 1.1], coach: ['six', 1.1], lorry: ['six', 1.2], tanker: ['six', 1.2], artic: ['six', 1.3], fire: ['six', 1.2], farm: ['six', .8] };
 
 export class Sound {
   constructor() { this.vol = .8; this.lv = {}; this.shots = 0; this.count = {}; this.last = {}; this.t = 0; this.lp = null; this.lv0 = [0, 0, 0]; this.said = {}; }

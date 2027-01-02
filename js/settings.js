@@ -29,7 +29,7 @@ const LISTS = {
   head: [['Driver', 'all', ['crew']], ['Head movement', 'all', ['headOn', 'headAmt', 'headBrake', 'headTurn', 'headVib', 'horizon', 'calm']], ['Looking around', 'all', ['lookSens', 'lookSpeed', 'lookInvert', 'lookLock', 'lookAuto', 'lookWait', 'lookTurn']]],
   graphics: [['Speed and heat', 'all', ['gCap', 'gAdapt', 'gDyn', 'gFps', 'gMon']], ['Resolution and edges', 'all', ['gMax', 'gMin', 'gAA', 'gSharp']], ['Surfaces', 'all', ['gTex', 'gDetail', 'gModel']], ['Light', 'all', ['gShadow', 'gFar', 'gAO', 'gBloom', 'gMist', 'gRefl']], ['World', 'all', ['gDist', 'gVeg', 'gCars', 'gPart']], ['Mirrors and movement', 'all', ['gMir', 'gMirHz', 'blur']]],
   sound: [['Volume', 'all', ['sndMaster', 'sndEngine', 'sndRoad', 'sndTraffic', 'sndCab']]],
-  mirrors: [['Picture', 'all', ['gMir', 'mirHud', 'mirSize']]], driving: [['Steering', 'ctl', ['sens', 'back', 'help']], ['Pedals', 'ctl', ['gasSens', 'brakeSens', 'clutch']]],
+  mirrors: [['Picture', 'all', ['gMir', 'mirHud', 'mirSize']]], driving: [['On the road', 'all', ['cops', 'talk']], ['Steering', 'ctl', ['sens', 'back', 'help']], ['Pedals', 'ctl', ['gasSens', 'brakeSens', 'clutch']]],
   devices: [['', 'ctl', ['device']], ['Mouse steering', 'ctl', ['mSens', 'mRange', 'mDead', 'mSmooth', 'mBack', 'mBar']], ['Gamepad and wheel', 'ctl', ['lin', 'dead', 'smooth', 'rumble', 'wDeg', 'wTrue']]], parking: [['Reversing and parking', 'all', ['parkCam', 'parkLines', 'parkDyn', 'parkAngle', 'parkDist', 'parkBeep']], ['Trailer and load', 'all', ['loading', 'hookMan']]], touch: [['Touch controls', 'ctl', ['tShow', 'tMode', 'tSize', 'tAlpha', 'tSens']]], keys: [],
 };
 const OWN = k => k in GFX;
@@ -43,7 +43,7 @@ export class Settings {
   }
   get S() { return this.input.set; }
   // Hand the settings to the parts that use them
-  apply() { const { drv, truck, input, world } = this; Object.assign(truck.aid.on, drv.on); truck.aid.limit = +drv.limit; truck.box.mode = drv.mode; if (drv.mode === 'auto') truck.box.neutral = false; world.force = drv.surf || null; input.gears = drv.mode !== 'auto'; const c = document.body.classList; c.toggle('gears', drv.mode !== 'auto'); c.toggle('clutch', drv.mode === 'manual'); const h = this.prefs.all.hud; for (const q of ['nav', 'dash', 'min', 'off']) c.toggle('hud-' + q, h === q); }
+  apply() { const { drv, truck, input, world } = this; Object.assign(truck.aid.on, drv.on); truck.aid.limit = +drv.limit; truck.box.mode = drv.mode; if (drv.mode === 'auto') truck.box.neutral = false; world.force = drv.surf || null; input.gears = drv.mode !== 'auto'; const c = document.body.classList; c.toggle('gears', drv.mode !== 'auto'); c.toggle('clutch', drv.mode === 'manual'); const h = this.prefs.all.hud; for (const q of ['nav', 'dash', 'min', 'off']) c.toggle('hud-' + q, h === q); this.after?.(); }
   save() { this.drv.ctl = { ...this.S }; this.store(); }
   done() { this.save(); this.apply(); if (!this.root.hidden) this.draw(); } // called when the game changes a setting by itself
 

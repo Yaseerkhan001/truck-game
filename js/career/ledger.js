@@ -1,7 +1,7 @@
 // The books. Every rupee that moves is one entry, counted in whole paise. The balance is always the sum of the entries.
 // group: 'op' earnings and running costs, 'asset' things bought and sold, 'debt' loans, 'equity' the money you started with
 export const KINDS = {
-  start: ['Opening balance', 'equity'], haul: ['Haulage', 'op'], bonus: ['Bonuses', 'op'], wage: ['Wages earned', 'op'], fleet: ['Income from drivers', 'op'], deduct: ['Deductions', 'op'], fuel: ['Diesel', 'op'], toll: ['Tolls', 'op'], fine: ['Fines', 'op'], repair: ['Repairs', 'op'], service: ['Service and washing', 'op'], tow: ['Towing', 'op'], pay: ['Salaries', 'op'], insure: ['Insurance', 'op'], rent: ['Garage costs', 'op'], hire: ['Hiring', 'op'], cancel: ['Cancelled jobs', 'op'], interest: ['Loan interest', 'op'],
+  start: ['Opening balance', 'equity'], haul: ['Haulage', 'op'], bonus: ['Bonuses', 'op'], wage: ['Wages earned', 'op'], fleet: ['Income from drivers', 'op'], deduct: ['Deductions', 'op'], fuel: ['Diesel', 'op'], toll: ['Tolls', 'op'], fine: ['Fines', 'op'], papers: ['Papers and permits', 'op'], repair: ['Repairs', 'op'], service: ['Service and washing', 'op'], tow: ['Towing', 'op'], pay: ['Salaries', 'op'], insure: ['Insurance', 'op'], rent: ['Garage costs', 'op'], hire: ['Hiring', 'op'], cancel: ['Cancelled jobs', 'op'], interest: ['Loan interest', 'op'],
   truck: ['Trucks', 'asset'], part: ['Truck parts and paint', 'asset'], garage: ['Garages', 'asset'], loan: ['Loans received', 'debt'], repay: ['Loan repayments', 'debt'],
 };
 const DAY = 1440;

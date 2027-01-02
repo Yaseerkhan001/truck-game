@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { first, FIRST } from './render.js';
 import { Flow } from './traffic/sim.js';
 import { People } from './traffic/people.js';
+import { Force } from './police/force.js';
 import { Events, dresser } from './traffic/events.js';
 import { FLEET, M, std, rbox, loft, cyl, box, Batch, tail, stop, indL, indR, indOn, blueL, redL } from './traffic/models.js';
 import { rng, clamp } from './util.js';
@@ -16,7 +17,7 @@ const LAMP = new Map(); // bodies are made once and shared by both maps
 // Which roads have animals beside them, and where the towns are
 function makeAnimals(w, scene) { const R = w.net ? w.net.roads.filter(r => r.kind !== 'slip').map(r => [r.path, r, r.len]) : [[w.path, null, w.path.length]]; return new Animals(w, scene, { roads: R, town: (s, r) => r ? (r.urbanS ?? []).some(([a, b]) => s > a - 20 && s < b + 20) : w.terrain.towns.some(t => Math.abs(w.path.delta(t.s, s)) < t.half) }); }
 export class Traffic extends Flow {
-  constructor(world, scene) { super(world, FLEET); this.scene = scene; this.makePool(); this.animals = makeAnimals(world, scene); this.people = new People(this); this.people.build(scene); this.events = new Events(this); dresser(this.events, scene); this.extra = (dt, t) => { this.people.update(dt, t); this.events.update(dt, t); }; }
+  constructor(world, scene) { super(world, FLEET); this.scene = scene; this.makePool(); this.animals = makeAnimals(world, scene); this.people = new People(this); this.people.build(scene); this.events = new Events(this); dresser(this.events, scene); this.police = new Force(this); this.people.force = this.police; this.extra = (dt, t) => { this.people.update(dt, t); this.events.update(dt, t); this.police.update(dt, t); }; }
   makePool() {
     this.pool = []; for (const k of FLEET) for (let i = 0; i < k.n; i++) for (let j = 0; j < (k.siren || k.night || k.big === 2 ? 1 : 2); j++) this.pool.push(this.body(k, i, j)); }
   // Each body is built at the first use, and copies share its shapes
@@ -25,9 +26,9 @@ export class Traffic extends Flow {
     const g = d.g; g.rotation.order = 'YXZ'; g.traverse(m => m.frustumCulled = true); d.kind = kind; d.busy = false; g.visible = false; d.tails = []; d.ind = [[], []]; d.w = []; const wheel = r => { for (const c of r.children) if (c.userData.r) d.w.push(c); }; wheel(g); if (d.tr) { const s = d.tr.src ??= d.tr.g, t = s.userData.used ? s.clone() : s; s.userData.used = true; d.tr.g = t; wheel(t); this.scene.add(mover(t)); t.visible = false; t.rotation.order = 'YXZ'; }
     for (const r of [g, d.tr?.g]) r?.traverse(m => { if (m.material === tail || m.material === stop) d.tails.push(m); else if (m.material === indL) d.ind[0].push(m); else if (m.material === indR) d.ind[1].push(m); }); first(g, FIRST.traffic); if (d.tr) first(d.tr.g, FIRST.traffic); this.scene.add(mover(g)); void j; return d;
   }
-  show(on) { for (const q of this.list) { q.d.g.visible = on; if (q.d.tr) q.d.tr.g.visible = on; } this.people.show(on); this.animals.show(on); for (const e of this.events.list) if (e.g) e.g.visible = on; }
+  show(on) { for (const q of this.list) { q.d.g.visible = on; if (q.d.tr) q.d.tr.g.visible = on; } this.people.show(on); this.animals.show(on); for (const e of [...this.events.list, ...this.police.posts, this.police.walled]) if (e?.g) e.g.visible = on; }
   drop(q) { super.drop(q); if (q.d.tr) q.d.tr.g.visible = false; this.lamps(q, true); }
-  reset(x, z) { this.events?.clear(); super.reset(x, z); if (this.people) { this.people.list.length = 0; for (let i = 0; i < 60; i++) this.people.spawn(x, z, true); this.people.nt = undefined; this.people.draw(.5, { x, z, v: 0 }); } this.events.next = 60; this.events.call = 140; }
+  reset(x, z) { this.police?.clear(); this.events?.clear(); super.reset(x, z); if (this.people) { this.people.list.length = 0; for (let i = 0; i < 60; i++) this.people.spawn(x, z, true); this.people.nt = undefined; this.people.draw(.5, { x, z, v: 0 }); } this.events.next = 60; this.events.call = 140; }
   update(dt, truck, horn, env) { this.eye = truck; if (horn && !this.was) this.people.honk = 3; this.was = horn; super.update(dt, truck, horn, env); this.people.draw(dt, truck, this.cam ?? truck); this.animals.update(dt, truck, this.cam ?? truck, horn); const b = this.t % .9 < .45; blueL.emissiveIntensity = this.t % .5 < .25 ? 9 : 0; redL.emissiveIntensity = this.t % .5 < .25 ? 0 : 9; this.flash = b; }
   lamps(q, off) { const d = q.d, br = !off && (q.a < -.9 || q.v < .3) && !q.frozen; if (br !== q.br) { q.br = br; for (const m of d.tails) m.material = br ? stop : tail; } const l = !off && this.flash && (q.hazard || q.blink < 0), r = !off && this.flash && (q.hazard || q.blink > 0); if (l !== q.il) { q.il = l; for (const m of d.ind[0]) m.material = l ? indOn : indL; } if (r !== q.ir) { q.ir = r; for (const m of d.ind[1]) m.material = r ? indOn : indR; } }
   draw(q, dt) {
@@ -48,6 +49,6 @@ export class Traffic extends Flow {
   // Push for a circle against vehicle boxes. Returns [nx, nz, depth, soft, closing speed, vehicle]
   push(x, z, r) {
     const Y = this.w.who?.y, off = y => Y != null && y != null && Math.abs(y - Y) > LEVEL; let out = null; for (const q of this.list) { if (q.x == null || off(q.y)) continue; const dx = x - q.x, dz = z - q.z; if (dx * dx + dz * dz > (q.d.tr ? 330 : 90)) continue; this.boxes(q, (X, Z, s, c, hl, hw) => { if (out) return; const ax = x - X, az = z - Z, a = ax * s + az * c, b = ax * c - az * s, ex = a - clamp(a, -hl, hl), ez = b - clamp(b, -hw, hw), d = Math.hypot(ex, ez); if (d < r && d > 1e-4) { const na = ex / d, nb = ez / d, nx = na * s + nb * c, nz = na * c - nb * s, ov = q.v * (s * nx + c * nz) + q.sv * ((q.lx ?? 0) * nx + (q.lz ?? 0) * nz); out = [nx, nz, r - d, 1, ov, q]; } }); if (out) return out; }
-    for (const B of this.events.solids) { if (off(B.y)) continue; const ax = x - B.x, az = z - B.z; if (ax * ax + az * az > 16) continue; const a = ax * B.s + az * B.c, b = ax * B.c - az * B.s, ex = a - clamp(a, -B.hl, B.hl), ez = b - clamp(b, -B.hw, B.hw), d = Math.hypot(ex, ez); if (d < r && d > 1e-4) { const na = ex / d, nb = ez / d; return [na * B.s + nb * B.c, na * B.c - nb * B.s, r - d, 1, 0, undefined]; } } return null;
+    for (const B of this.events.solids) { if (off(B.y)) continue; const ax = x - B.x, az = z - B.z; if (ax * ax + az * az > 16) continue; const a = ax * B.s + az * B.c, b = ax * B.c - az * B.s, ex = a - clamp(a, -B.hl, B.hl), ez = b - clamp(b, -B.hw, B.hw), d = Math.hypot(ex, ez); if (d < r && d > 1e-4) { const na = ex / d, nb = ez / d; if (B.light && Math.abs(this.w.who?.v ?? 0) > 2) { this.events.knock(B, this.w.who); return null; } return [na * B.s + nb * B.c, na * B.c - nb * B.s, r - d, 1, 0, undefined]; } } return null;
   }
 }

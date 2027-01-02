@@ -41,8 +41,8 @@ export class Guide {
     } else { s.left = null; s.next = null; s.wrong = false; s.eta = null; }
     s.keep = !node && !s.off && (r.oneway ? roll && dir < 0 : n.d * dir * W.map.driveSide < -.6 && Math.abs(n.d) < r.hw); s.keepText = r.oneway ? 'No entry. This lane goes the other way' : r.pf.med ? 'Wrong carriageway. Turn round when it is safe' : 'Keep left'; return s;
   }
-  lights(t, n, dir) { // did the nose cross a stop line on red?
-    const f = t.spec.wb + 1.4; for (const k of [n.road.a, n.road.b]) { if (!k?.signal) continue; const a = k.arms.find(q => q.r === n.road && (q.end === 1) === (k === n.road.b)); if (!a || (a.end ? 1 : -1) !== dir) { this.stops.delete(k); continue; } const left = (a.end ? n.road.len - n.s : n.s) - a.stop - f, was = this.stops.get(k); this.stops.set(k, left); if (was > 0 && left <= 0 && was < 8 && t.v > .5 && n.edge < 0 && this.w.light(k, a.ph) === 'r') this.s.red = true; }
+  lights(t, n, dir) { // did the nose cross a stop line on red? redIn: metres to a stop line that shows red now
+    this.s.redIn = null; const f = t.spec.wb + 1.4; for (const k of [n.road.a, n.road.b]) { if (!k?.signal) continue; const a = k.arms.find(q => q.r === n.road && (q.end === 1) === (k === n.road.b)); if (!a || (a.end ? 1 : -1) !== dir) { this.stops.delete(k); continue; } const left = (a.end ? n.road.len - n.s : n.s) - a.stop - f, was = this.stops.get(k); this.stops.set(k, left); if (left > 0 && left < 130) { const l = this.w.light(k, a.ph); if (l === 'r' || l === 'y' && left > 2 + t.v * t.v / 5) this.s.redIn = Math.min(this.s.redIn ?? 999, left); } if (was > 0 && left <= 0 && was < 8 && t.v > .5 && n.edge < 0 && this.w.light(k, a.ph) === 'r') this.s.red = true; }
   }
   // Toll lanes: a tag opens the arm while rolling, the other lanes want a stop. One payment per passage
   gates(dt, t) {

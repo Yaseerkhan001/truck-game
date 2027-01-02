@@ -50,6 +50,7 @@ export class People {
   draw(dt = 0, t = { x: 0, z: 0, v: 0 }, cam = t) {
     const C = this.crowd; if (!C) return; this.time = (this.time ?? 0) + dt; C.begin(); const one = (e, D) => { const far = D > (e.far ? 1500 : 1900); e.far = far; if (D < 14400 || e.pose[11] === 0) move(e, dt, this.time); C.put(e, far); };
     for (const e of this.list) { const D = (e.x - cam.x) ** 2 + (e.z - cam.z) ** 2; one(e, D); }
+    for (const e of this.force?.crowd ?? []) { if (e.hide) continue; const D = (e.x - cam.x) ** 2 + (e.z - cam.z) ** 2; if (D < 1e5) one(e, D); }
     for (const e of this.near(t)) { const dx = t.x - e.x, dz = t.z - e.z, D = (e.x - cam.x) ** 2 + (e.z - cam.z) ** 2; if (D > 32400) continue; e.eye = dx * dx + dz * dz < 196 && (Math.abs(t.v) > .5 || this.honk > 0) ? Math.atan2(dx, dz) : null; if (e.act === 'work' && e.eye != null && Math.abs(wrapAngle(e.eye - e.home)) > 1.5) e.eye = null; one(e, D); } this.honk = Math.max(0, (this.honk ?? 0) - dt); C.end();
   }
 }

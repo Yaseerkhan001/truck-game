@@ -30,6 +30,8 @@ export const SHARED = {
   camInstant: flag('Instant camera switching', 0),
   cabOnly: flag('Cabin camera only', 0, 'Outside views are switched off'),
   wear: pick('Wear and damage', 'real', [['off', 'Off'], ['easy', 'Reduced'], ['real', 'Realistic']], 'How fast parts wear and how much knocks break'),
+  cops: flag('Police checks and chases', 1, 'Checkposts beside the roads stop whoever breaks a rule'),
+  talk: flag('The driver talks', 1, 'Short lines on the screen'),
   // Chase camera
   chaseStiff: num('Camera stiffness', .3, 2, .05, 1, '×', 'Lower is smoother, higher follows tighter'),
   chaseAuto: flag('Line up behind the truck again', 1, 'Off keeps the angle you turned to'),
