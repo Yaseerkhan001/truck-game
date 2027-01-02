@@ -3,7 +3,7 @@
 import { clamp, wrapAngle } from '../util.js';
 import { connect } from '../net/lanes.js';
 
-const RANK = { six: 5, dual: 5, avenue: 4, two: 3, street: 2, slip: 1, narrow: 1, dirt: 0 };
+const RANK = { way: 5, slipway: 1, six: 5, dual: 5, avenue: 4, two: 3, street: 2, slip: 1, narrow: 1, dirt: 0 };
 class Lane {
   constructor(o) { Object.assign(this, o); this.next = []; this.cars = []; this.side = []; this.opp = null; this.merge = null; this.dead = false; }
   // Distance along the road for a distance along this lane, and back
@@ -25,14 +25,14 @@ export class Lanes {
   put(L) { L.g = this; L.i = this.list.length; this.list.push(L); return L; }
   ring() { const P = this.w.path, two = [1, -1].map(dir => this.put(new RoadLane({ path: P, road: { id: 'ring', kind: 'two', pf: { lanes: [1.9] }, hw: 5.3 }, dir, k: 0, s0: 0, s1: P.length, len: P.length, lat: dir * this.side * 1.9, ring: true }))); for (const L of two) L.next = [L]; two[0].opp = two[1]; two[1].opp = two[0]; }
   region() {
-    const N = this.w.net, side = this.side, by = this.by = new Map(); this.arrive = new Map(); for (const e of N.edges) {
-      const r = e.r, t0 = e.s0 < 1 && e.r.a && !e.r.a.joint ? r.t0 : 0, t1 = e.s1 > r.len - 1 && r.b && !r.b.joint ? r.t1 : 0, s0 = e.s0 + t0, s1 = e.s1 - t1; if (s1 - s0 < 4) continue; const l = (r.oneway ? [0] : r.pf.lanes).map((a, k) => this.put(new RoadLane({ path: r.path, road: r, e, dir: e.dir, k, s0, s1, len: s1 - s0, lat: r.oneway ? 0 : side * e.dir * a }))); by.set(e, l); l.forEach((L, k) => { L.side = [l[k - 1] ?? null, l[k + 1] ?? null]; }); // side[0] is the slower neighbour, side[1] the faster one
+    const N = this.w.net, side = this.side, by = this.by = new Map(); this.arrive = new Map(); for (const e of N.drive ?? N.edges) {
+      const r = e.r, t0 = e.s0 < 1 && e.r.a && !e.r.a.joint ? r.t0 : 0, t1 = e.s1 > r.len - 1 && r.b && !r.b.joint ? r.t1 : 0, s0 = e.s0 + t0, s1 = e.s1 - t1; if (s1 - s0 < 4) continue; const l = (r.oneway ? r.pf.one ?? [0] : r.pf.lanes).map((a, k) => this.put(new RoadLane({ path: r.path, road: r, e, dir: e.dir, k, s0, s1, len: s1 - s0, lat: r.oneway && !r.pf.one ? 0 : side * e.dir * a }))); by.set(e, l); l.forEach((L, k) => { L.side = [l[k - 1] ?? null, l[k + 1] ?? null]; }); // side[0] is the slower neighbour, side[1] the faster one
     }
     for (const [e, l] of by) if (e.rev && l.length === 1 && !e.r.pf.med) l[0].opp = by.get(e.rev)?.[0] ?? null;
     for (const [e, l] of by) {
       const n = e.b; if (n.joint) { for (const f of n.out ?? []) { if (f === e.rev || !N.through(e, f, n)) continue; const m = by.get(f); if (!m) continue; if (f.r === e.r) l.forEach((L, k) => L.next.push(m[k])); else if (e.r === n.main) l[0].next.push(m[0]); /* exit */ else { l[0].next.push(m[0]); for (const [q, u] of by) if (q.b === n && q.r === n.main && q.dir === f.dir) { l[0].merge = { with: u[0], main: false }; u[0].merge = { with: l[0], main: true }; } } } continue; }
-      if (n.dead || !(n.out ?? []).some(f => f !== e.rev)) { if (e.rev && by.has(e.rev)) { const L = l[0], M = by.get(e.rev)[0], p = L.at(L.len - 7), q = M.at(7), pts = [], R = Math.hypot(p.x - q.x, p.z - q.z) / 2, cx = (p.x + q.x) / 2, cz = (p.z + q.z) / 2; for (let i = 0; i <= 14; i++) { const a = Math.PI * i / 14, c = Math.cos(a), s = Math.sin(a); pts.push([cx + (p.x - cx) * c + p.tx * R * s * 1.6, cz + (p.z - cz) * c + p.tz * R * s * 1.6, p.y]); } const T = this.turn(null, L, M, pts); L.len -= 7; M.cut = 7; T.back = true; L.dead = true; } continue; }
-      const J = this.node(n), out = n.out.filter(f => f !== e.rev && by.has(f) && !n.ban?.some(b => b[0] === e.r.id && b[1] === f.r.id)); const arm = n.arms?.find(a => a.r === e.r && (a.end === 1) === (n === e.r.b)); for (const L of l) { L.node = J; L.arm = arm; L.stop = L.len - (arm ? Math.max(0, arm.stop - (e.dir > 0 ? e.r.t1 : e.r.t0)) : 1.2); }
+      if (n.dead || !(n.out ?? []).some(f => f !== e.rev && by.has(f))) { if (e.rev && by.has(e.rev)) { const L = l[0], M = by.get(e.rev)[0], p = L.at(L.len - 7), q = M.at(7), pts = [], R = Math.hypot(p.x - q.x, p.z - q.z) / 2, cx = (p.x + q.x) / 2, cz = (p.z + q.z) / 2; for (let i = 0; i <= 14; i++) { const a = Math.PI * i / 14, c = Math.cos(a), s = Math.sin(a); pts.push([cx + (p.x - cx) * c + p.tx * R * s * 1.6, cz + (p.z - cz) * c + p.tz * R * s * 1.6, p.y]); } const T = this.turn(null, L, M, pts); L.len -= 7; M.cut = 7; T.back = true; L.dead = true; } continue; }
+      const J = this.node(n), out = n.out.filter(f => f !== e.rev && by.has(f) && !n.ban?.some(b => b[0] === e.r.id && b[1] === f.r.id) && !n.no?.has(e.r.id + f.r.id)); const arm = n.arms?.find(a => a.r === e.r && (a.end === 1) === (n === e.r.b)); for (const L of l) { L.node = J; L.arm = arm; L.stop = L.len - (arm ? Math.max(0, arm.stop - (e.dir > 0 ? e.r.t1 : e.r.t0)) : 1.2); }
       for (const f of out) { const m = by.get(f), probe = connect(e, 0, f, 0, side), P = probe.p, a = wrapAngle(Math.atan2(P.at(-1)[1] - P.at(-2)[1], P.at(-1)[0] - P.at(-2)[0]) - Math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0])), pairs = l.length === 1 ? [[0, n.island ? 0 : a > .7 && side < 0 ? m.length - 1 : 0]] : Math.abs(a) < .7 ? l.map((_, k) => [k, Math.min(k, m.length - 1)]) : (a > 0) === (side < 0) ? [[l.length - 1, m.length - 1]] : [[0, 0]]; for (const [i, j] of pairs) { const T = this.turn(J, l[i], m[j], connect(e, i, f, j, side)); T.rank = RANK[e.r.kind] * 10 + (Math.abs(a) < .5 ? 3 : (a > 0) === (side < 0) ? 1 : 2); T.straight = Math.abs(a) < .5; T.across = !T.straight && (a > 0) === (side < 0); } }
       for (const L of l) if (!L.next.length) { const s = l.find(q => q.next.length); if (s) for (const T of s.next) L.next.push(T); }
     }
@@ -46,9 +46,10 @@ export class Lanes {
   ground(L, S, l, o) { const W = this.w; if (!W.net) return o.y - Math.abs(l) * .012 + W.works.along(S, this.wo ??= {}).h; const r = L.road, w = W.works.of(r); return o.y + W.net.cross(r, S, l, o.b) + (w ? w.along(S, this.wo ??= {}).h : 0); }
   limit(L, S) { const W = this.w; return W.net ? W.roads.limitAt(L.road, S) : W.road.limitAt(S); }
   hump(L, s, d) { const W = this.w, w = W.net ? W.works.of(L.road) : W.works; return !!w && w.near(L.rs(s), L.dir, d); }
+  on(r) { const M = this.roads ??= new Map(); if (!M.size) for (const L of this.list) if (!L.turn) (M.get(L.road) ?? M.set(L.road, []).get(L.road)).push(L); return M.get(r) ?? []; }
   // Lanes at a point: every lane of the road there, with the distance along each and the metres off its middle
   find(x, z, y, out = []) {
     out.length = 0; const W = this.w; if (!W.net) { const n = W.path.nearest(x, z, 20); if (n && Math.abs(n.d) < 9) for (const L of this.list) out.push({ L, s: L.ls(n.s), off: (n.d - L.lat) * L.dir }); return out; }
-    const n = W.net.near(x, z, 6, y, this.no ??= {}); if (!n || n.beyond > 3) return out; for (const L of this.list) if (L.road === n.road && !L.turn && n.s >= L.s0 - 8 && n.s <= L.s1 + 8) out.push({ L, s: L.ls(n.s), off: (n.d - L.lat) * L.dir }); return out;
+    const n = W.net.near(x, z, 6, y, this.no ??= {}); if (!n || n.beyond > 3) return out; for (const L of this.on(n.road)) if ( n.s >= L.s0 - 8 && n.s <= L.s1 + 8) out.push({ L, s: L.ls(n.s), off: (n.d - L.lat) * L.dir }); return out;
   }
 }

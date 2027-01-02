@@ -9,18 +9,20 @@ import { asphaltMaterial, std, signTex } from '../road.js';
 const KIND = { two: 0, street: 1, narrow: 2, dual: 3, avenue: 4, six: 5, slip: 6, dirt: 7, plain: 9 };
 // Markings per kind of road: edge line, first and second lane divider, half median, then half width and the two lane centres
 const LOOK = `void look(float k,out vec4 a,out vec3 b){a=vec4(3.75,0.,0.,0.);b=vec3(5.3,1.85,1.85);if(k<.5)return;if(k<1.5){a=vec4(0.);b=vec3(6.2,2.,2.);return;}if(k<2.5){a=vec4(3.15,0.,0.,-1.);b=vec3(3.5,1.6,1.6);return;}if(k<3.5){a=vec4(9.4,5.75,0.,1.6);b=vec3(11.2,3.95,7.55);return;}if(k<4.5){a=vec4(0.,5.1,0.,.9);b=vec3(9.6,3.2,7.);return;}if(k<5.5){a=vec4(13.9,6.45,10.15,2.);b=vec3(15.6,4.6,8.3);return;}if(k<6.5){a=vec4(2.7,0.,0.,-1.);b=vec3(3.4,0.,0.);return;}a=vec4(0.,0.,0.,-1.);b=vec3(99.,60.,60.);}`;
-export function netAsphalt() {
+// more: markings of further kinds of road, for maps that have them
+export function netAsphalt(more = '', name = '') {
   const m = asphaltMaterial(), base = m.onBeforeCompile; m.onBeforeCompile = s => { base(s); const f = (a, b) => { if (!s.fragmentShader.includes(a)) throw new Error('road shader changed: ' + a.slice(0, 40)); s.fragmentShader = s.fragmentShader.replace(a, b); };
-    f('float band(float x', `${LOOK}\nfloat band(float x`); f('bool road=vR.x<50.,yard=vR.x>500.;', 'bool road=vR.x<50.,yard=vR.x>500.; float pk=floor(vR.z*.25+.01),pm=vR.z-pk*4.; bool gap=pm>1.5; if(gap)pm-=2.; vec4 pa;vec3 pb; look(pk,pa,pb);');
+    f('float band(float x', `${LOOK.replace('if(k<.5)return;', 'if(k<.5)return;' + more)}\nfloat band(float x`); f('bool road=vR.x<50.,yard=vR.x>500.;', 'bool road=vR.x<50.,yard=vR.x>500.; float pk=floor(vR.z*.25+.01),pm=vR.z-pk*4.; bool gap=pm>1.5; if(gap)pm-=2.; vec4 pa;vec3 pb; look(pk,pa,pb);');
     f('exp(-pow((abs(abs(x)-1.85)-.95)/.42,2.)); col*=1.-.24*w;', 'max(exp(-pow((abs(abs(x)-pb.y)-.95)/.42,2.)),exp(-pow((abs(abs(x)-pb.z)-.95)/.42,2.))); col*=1.-.24*w;');
     f('float dash=vR.z>.5?1.:step(fract(s/9.),.36);', 'float lane=step(fract(s/9.),.36),dash=pm>.5?1.:lane;');
     f('float m=band(abs(x),3.75,.07)+(vR.z>.5?band(abs(x),.13,.055):band(x,0.,.075)*dash);', 'float m=0.; if(pa.x>0.)m+=band(abs(x),pa.x,.07)*(gap?step(fract(s/5.),.45):1.); if(pa.w==0.)m+=pm>.5?band(abs(x),.13,.055):band(x,0.,.075)*dash; if(pa.w>0.)m+=band(abs(x),pa.w+.32,.06); if(pa.y>0.)m+=band(abs(x),pa.y,.065)*lane; if(pa.z>0.)m+=band(abs(x),pa.z,.065)*lane;');
     f('smoothstep(4.15,5.2,abs(x)', 'smoothstep(pb.x-1.15,pb.x-.1,abs(x)'); f('road?exp(-pow((abs(abs(x)-1.85)-.95)/.45,2.)):0.', 'road?max(exp(-pow((abs(abs(x)-pb.y)-.95)/.45,2.)),exp(-pow((abs(abs(x)-pb.z)-.95)/.45,2.))):0.'); };
-  m.customProgramCacheKey = () => 'asphaltNet' + TIER.v; return m;
+  m.customProgramCacheKey = () => 'asphaltNet' + name + TIER.v; return m;
 }
 
 export class Roads {
-  constructor(w) { this.w = w; this.net = w.net; this.map = w.map; this.lamps = []; this.surface = []; this.solids = []; this.boards = []; this.mat = netAsphalt(); this.conc = std(0x9c958a, .95); this.white = std(0xd9d4c6, .8); this.black = std(0x1c1b1a, .8); this.steel = std(0x8d9296, .45, .7); this.yellow = std(0xe0a81c, .7); this.paint = std(0xcfcabd, .8, 0, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); this.green = std(0x3c5a26, 1); this.soil = std(0x7a4a30, 1); this.lampM = std(0xfff1d0, .4, 0, { emissive: 0xffc070, emissiveIntensity: 0 }); this.chunks = new Map(); }
+  constructor(w) { this.w = w; this.net = w.net; this.map = w.map; this.lamps = []; this.surface = []; this.solids = []; this.boards = []; this.mat = this.asphalt(); this.conc = std(0x9c958a, .95); this.white = std(0xd9d4c6, .8); this.black = std(0x1c1b1a, .8); this.steel = std(0x8d9296, .45, .7); this.yellow = std(0xe0a81c, .7); this.paint = std(0xcfcabd, .8, 0, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); this.green = std(0x3c5a26, 1); this.soil = std(0x7a4a30, 1); this.lampM = std(0xfff1d0, .4, 0, { emissive: 0xffc070, emissiveIntensity: 0 }); this.chunks = new Map(); }
+  asphalt() { return netAsphalt(); }
   // Small things are gathered per stretch of road, so that far ones can be left out
   batch(r, s, far = 900) { const k = `${r.id}|${Math.floor(clamp(s, 0, r.len) / 220)}|${far}`; let c = this.chunks.get(k); if (!c) { const p = r.path.at((Math.floor(clamp(s, 0, r.len) / 220) + .5) * 220); this.chunks.set(k, c = { b: new Batch(), x: p.x, z: p.z, far }); } return c.b; }
   y(r, s, lat, p) { return p.y + this.net.cross(r, s, lat, p.b); }
@@ -65,7 +67,7 @@ export class Roads {
       for (const sd of [-1, 1]) { const f = L => sd > 0 ? L : L.map(([l, y]) => [-l, y]).reverse(), w = r.hw; B.add(this.sweep(r, a - 14, b + 14, f([[w - .02, 0], [w + .05, .5], [w + .12, 1], [w + .36, 1], [w + .42, -.6]])), this.white).add(this.sweep(r, a - 14, b + 14, f([[w + .16, 1.0], [w + .16, 1.14], [w + .32, 1.14], [w + .32, 1.0]])), this.yellow); }
       if (d.tall) { const n = Math.max(1, Math.round((d.s1 - d.s0) / 38)), w = r.hw * .52; for (let i = 0; i < n; i++) { const s = d.s0 + (d.s1 - d.s0) * (i + .5) / n, p = r.path.at(s), g = this.w.terrain.height(p.x, p.z), h = Math.max(3, p.y - g + 3); for (const l of [-w, w]) this.place(B, cyl(h > 30 ? 1.6 : 1.15, h, 18), this.conc, r, s, l, -H - .9 - h / 2), this.pier(r, s, l, h); this.place(B, box(2 * W - 2.4, 1.2, 2.6), this.conc, r, s, 0, -H - .5); } } else if (r.river) for (let s = d.s0 + 18; s < d.s1 - 8; s += 32) for (const l of [-3.2, 3.2]) this.place(B, cyl(.8, 26, 16), this.conc, r, s, l, -14.4); else for (const e of [-1, 1]) { const s = (d.s0 + d.s1) / 2 + e * 13.5; for (const l of [-8.4, -2.8, 2.8, 8.4]) this.place(B, cyl(.55, 7.5, 14), this.conc, r, s, l, -4.8), this.pier(r, s, l, 7.5); this.place(B, box(2 * W - 1.4, 1, 1.7), this.conc, r, s, 0, -1.55); } const o = {}; const c = r.path.at((a + b) / 2, 0, o), yaw = Math.atan2(c.tx, c.tz); if (b - a < 90) this.w.over1(c.x, c.z, yaw, W, (b - a) / 2, c.y - H - .1, c.y - .15, 'flyover'); }
   }
-  pier(r, s, l, h) { const p = r.path.at(s, l); this.w.put(p.x, p.z, .6, { x: p.x, z: p.z, r: .55, y1: p.y - 1.2, y0: p.y - h - 2 }); }
+  pier(r, s, l, h) { const p = r.path.at(s, l); this.w.put(p.x, p.z, .6, { x: p.x, z: p.z, r: .55, y1: p.y - 2.6, y0: p.y - h - 2 }); } // well below the deck: on a slope the trailer is a good deal higher than the cab that is asked
   // Where a rail stands: above a drop, on the outside of tight bends, and along bridges
   rails(r) {
     r.rails = []; if (r.kind === 'slip' && !r.main || r.pf.loose) return; const L = this.w.terrain, o = {}, W = r.hw; for (const d of r.decks) for (const sd of [-1, 1]) r.rails.push([sd, d.s0 - 20, d.s1 + 20, 1]);

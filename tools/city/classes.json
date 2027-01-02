@@ -1,0 +1,17 @@
+{
+  "note": "Used only where OpenStreetMap has no width, lanes or speed. Width is the paved width in metres between kerbs: two = both directions on one road, one = one direction. rank orders the classes, fillet is the kerb radius at corners, turn is the room that lorries need there",
+  "motorway":      { "rank": 9, "two": 15.0, "one": 11.0, "speed": 80, "lanes1": 3, "fillet": 9, "turn": 11, "paint": 1 },
+  "trunk":         { "rank": 8, "two": 10.5, "one": 7.6, "speed": 60, "lanes1": 2, "fillet": 8, "turn": 10, "kerb": 1, "paint": 1, "lamps": 1 },
+  "primary":       { "rank": 7, "two": 10.0, "one": 7.2, "speed": 50, "lanes1": 2, "fillet": 7, "turn": 9, "kerb": 1, "paint": 1, "lamps": 1 },
+  "secondary":     { "rank": 6, "two": 9.0, "one": 6.8, "speed": 50, "lanes1": 2, "fillet": 6, "turn": 8, "kerb": 1, "paint": 1, "lamps": 1 },
+  "tertiary":      { "rank": 5, "two": 7.6, "one": 6.0, "speed": 40, "lanes1": 1, "fillet": 5, "turn": 6.5, "kerb": 1, "lamps": 1 },
+  "unclassified":  { "rank": 4, "two": 6.6, "one": 5.0, "speed": 40, "lanes1": 1, "fillet": 4.5, "turn": 5.5 },
+  "industrial":    { "rank": 4, "two": 7.4, "one": 5.5, "speed": 30, "lanes1": 1, "fillet": 6, "turn": 8 },
+  "residential":   { "rank": 3, "two": 5.6, "one": 4.4, "speed": 30, "lanes1": 1, "fillet": 3, "turn": 3.5 },
+  "living_street": { "rank": 2, "two": 4.6, "one": 4.0, "speed": 20, "lanes1": 1, "fillet": 2.5, "turn": 3 },
+  "service":       { "rank": 1, "two": 4.6, "one": 4.0, "speed": 20, "lanes1": 1, "fillet": 2.5, "turn": 3 },
+  "link":          { "one": 5.4, "two": 7.0, "speed": 40, "lanes1": 1 },
+  "lane_width": 3.4,
+  "sidewalk": 2.0,
+  "clear_road": 6.2, "clear_rail": 7.0, "deck": 1.1, "ramp": 0.05
+}

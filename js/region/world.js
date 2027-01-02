@@ -23,7 +23,7 @@ import { pool, show, FARTREE } from '../pool.js';
 import { FONT, ALL } from './words.js';
 
 // The road under the truck, seen as one line, for the parts of the game that think in one road
-class View {
+export class View {
   constructor(w) { this.w = w; this.r = w.net.roads[0]; this.out = {}; }
   get length() { return this.r.len; } get step() { return this.r.path.step; }
   nearest(x, z, R = 48) { const n = this.w.net.near(x, z, R, this.w.who?.y ?? null, this.out); if (!n) return null; this.r = n.road; return n; }
@@ -89,7 +89,7 @@ export class RegionWorld {
     const n = this.net.near(x, z, 6, y0, this.so ??= {}); if (n && n.edge < 2.3 && !n.beyond) { const r = n.road, W = r.hw, l = clamp(n.d, -W, W), c = Math.abs(l) > r.pf.med ? -.012 * Math.sign(l) * this.net.crown(r, n.s) - n.b : -n.b; let g = n.g, y = n.y + this.net.cross(r, n.s, l, n.b);
       if (r.pf.loose) { if (n.edge < 1) { const wd = dips(r).some(d => Math.abs(d.s - n.s) < FORD && n.y < d.y); y += rut(r, n.s, n.d) - (n.edge > 0 ? .3 * n.edge : 0); w.loose = 1; w.gx = g * n.tx; w.gz = g * n.tz; set('dirt', 'mud', wd ? .35 : clamp(mud(r, n.s, n.g) * .5 + wet * .22, 0, .6)); if (wd) { w.surf.crr += .03; w.surf.name = 'Water'; } } else y = null; }
       else if (n.edge <= 0) { const k = this.works.of(r); if (k) { const q = k.along(n.s, this.wq ??= {}), e = clamp((4.7 - Math.abs(n.d)) / .4, 0, 1); y += q.h * e + k.hole(x, z); g += q.g * e; } if (n.edge < -.5 || r.pf.kerb) set('asphalt', 'wet', wet); else set('gravel', 'mud', wet * .3); w.gx = g * n.tx - c * n.tz; w.gz = g * n.tz + c * n.tx; }
-      else if (r.pf.kerb && n.edge < 2.1) { if (this.sites.some(s => s.dist(x, z) < .1)) { set('concrete', 'wet', wet); } else { y += .16 * clamp(n.edge / .25, 0, 1); set('concrete', 'wet', wet); } w.gx = g * n.tx; w.gz = g * n.tz; }
+      else if (r.pf.kerb && n.edge < ((n.d > 0 ? r.kr : r.kl) ?? 2.1)) { if (this.sites.some(s => s.dist(x, z) < .1)) { set('concrete', 'wet', wet); } else { y += .16 * clamp(n.edge / .25, 0, 1); set('concrete', 'wet', wet); } w.gx = g * n.tx; w.gz = g * n.tz; }
       else if (n.edge < .9) { const t = this.terrain.height(x, z), f = clamp(n.edge / .9, 0, 1); y = lerp(y, Math.max(t, y - .4), f); w.gx = g * n.tx; w.gz = g * n.tz; w.loose = n.edge > .2 ? 1 : 0; set('gravel', 'mud', wet * .5); for (const s of this.sites) if (s.dist(x, z) < .1) { w.loose = 0; set('concrete', 'wet', wet); y = lerp(n.y + this.net.cross(r, n.s, l, n.b), s.y, f); } }
       else y = null; if (y != null) { w.gy = y + bumps(x * 2.2, z * 2.2) * w.surf.rough + bumps(x * .4 + 90, z * .4) * w.surf.rough * 1.4; return; } }
     for (const s of this.sites) { const d = s.dist(x, z); if (d < 1.2) { const t = this.terrain.height(x, z); w.gy = lerp(s.y, t, d / 1.2) + bumps(x * 1.7, z * 1.7) * .003; set(s.fuel || s.lane ? 'asphalt' : 'concrete', 'wet', wet); w.loose = d > .3 ? 1 : 0; return; } }

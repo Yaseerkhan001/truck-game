@@ -1,0 +1,51 @@
+{
+  "id": "belagavi",
+  "name": "Belagavi city",
+  "region": "Karnataka, India",
+  "reference": { "lat": 15.8497, "lon": 74.4977, "note": "City reference point given for the map" },
+  "bbox": [74.40, 15.74, 74.64, 15.96],
+  "epsg": 32643,
+  "origin": { "lat": 15.8365, "lon": 74.5005, "note": "World origin of the prototype: between Udyambag, Tilakwadi and RPD Circle" },
+  "sector": 512,
+  "areas": {
+    "prototype": { "half": 3584, "note": "7.2 x 7.2 km: Udyambag, Tilakwadi, RPD Circle, railway station, Chennamma Circle, Fort" },
+    "city": { "half": 11776, "note": "The whole downloaded box. Same pipeline, not shipped yet" }
+  },
+  "ground": 300,
+  "langs": ["kn", "mr"],
+  "landmarks": [
+    { "id": "rpd", "name": "RPD Circle", "junction": ["Deshmukh Road", "GSS Gogte College Road"], "near": [74.5050, 15.8350], "basis": "Junction next to the RPD ground in OpenStreetMap. The name itself is not tagged on the junction there" },
+    { "id": "chennamma", "name": "Rani Chennamma Circle", "osm": "way/321455352", "basis": "OpenStreetMap roundabout of that name" },
+    { "id": "goaves", "name": "Goaves Circle", "osm": "way/641195092", "basis": "OpenStreetMap roundabout of that name" },
+    { "id": "nathpai", "name": "Nath Pai Circle", "osm": "way/641195078", "basis": "OpenStreetMap roundabout of that name" },
+    { "id": "rto", "name": "RTO Circle", "osm": "way/154099296", "basis": "OpenStreetMap roundabout of that name" },
+    { "id": "ashoka", "name": "Ashoka Circle", "osm": "way/154099302", "basis": "OpenStreetMap roundabout of that name" },
+    { "id": "kotekere", "name": "Kote Kere", "find": "Kote Kere", "in": "water", "basis": "OpenStreetMap lake" },
+    { "id": "station", "name": "Belagavi Railway Station", "find": "Belgavi Railway Station Bus Sand", "in": "places", "basis": "OpenStreetMap: the bus stand at the station front" },
+    { "id": "busstand", "name": "Central Bus Stand", "find": "Belgavi KSRTC Central Bus Stand", "in": "places", "basis": "OpenStreetMap bus station" },
+    { "id": "udyambag", "name": "Udyambag Industrial Area", "find": "Udyambag", "in": "landuse", "basis": "OpenStreetMap industrial area" },
+    { "id": "tilakwadi", "name": "Tilakwadi", "find": "Tilakwadi Police Station", "in": "places", "basis": "OpenStreetMap: the police station of the area" },
+    { "id": "shahapur", "name": "Shahapur", "find": "Shahpur Police Station", "in": "places", "basis": "OpenStreetMap: the police station of the area" },
+    { "id": "fort", "name": "Belagavi Fort", "find": "Fort Post Office", "in": "places", "basis": "OpenStreetMap: the post office beside the fort. No fort outline in the data" },
+    { "id": "apmc", "name": "APMC Market", "find": "APMC Market Yard", "in": "landuse", "basis": "OpenStreetMap area. Outside the prototype" },
+    { "id": "vidhana", "name": "Suvarna Vidhana Soudha", "find": "Suvarna Vidhana Soudha", "in": "landuse", "basis": "OpenStreetMap area. Outside the prototype" },
+    { "id": "autonagar", "name": "Auto Nagar", "find": null, "basis": "Not found by name in the data. Needs a surveyed point" }
+  ],
+  "yards": [
+    { "id": "udy", "name": "Udyambag Goods Yard", "near": [74.4880, 15.8175], "kind": "containers" },
+    { "id": "fdy", "name": "Udyambag Foundry", "near": [74.4850, 15.8240], "kind": "factory" },
+    { "id": "sta", "name": "Station Goods Shed", "near": [74.5090, 15.8480], "kind": "containers" },
+    { "id": "sha", "name": "Shahapur Weavers Depot", "near": [74.5180, 15.8320], "kind": "factory" },
+    { "id": "frt", "name": "Fort Road Warehouse", "near": [74.5260, 15.8600], "kind": "containers" },
+    { "id": "brk", "name": "Angol Brick Works", "near": [74.5060, 15.8180], "kind": "bricks" }
+  ],
+  "fuels": [
+    { "name": "Khanapur Road Dhaba", "pumps": "Tilakwadi Fuels", "near": [74.5028, 15.8327] },
+    { "name": "Congress Road Dhaba", "pumps": "Congress Road Fuels", "near": [74.4905, 15.8140] },
+    { "name": "Club Road Dhaba", "pumps": "Club Road Fuels", "near": [74.5205, 15.8658] }
+  ],
+  "repairs": [
+    { "id": "fix1", "name": "Udyambag Truck Works", "near": [74.4925, 15.8200] },
+    { "id": "fix2", "name": "Fort Road Motors", "near": [74.5245, 15.8570] }
+  ]
+}
