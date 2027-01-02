@@ -14,9 +14,18 @@ const KEYS = ['cover', 'rain', 'fog', 'grey', 'wind', 'gust', 'dust', 'snow', 'b
 // What usually follows what, by month: the monsoon runs from June to September. Snow never comes by itself
 const NEXT = { clear: { clear: 3, scattered: 4, windy: .5, mist: .5 }, scattered: { clear: 3, cloudy: 3, scattered: 1, windy: .5 }, cloudy: { scattered: 3, drizzle: 3, rain: 1.5, cloudy: 1 }, drizzle: { cloudy: 2, rain: 3, scattered: 1 }, rain: { drizzle: 3, downpour: 2, storm: 1, cloudy: 1 }, downpour: { rain: 4, storm: 1.5 }, storm: { rain: 4, drizzle: 1 }, mist: { clear: 4, scattered: 2 }, fog: { mist: 4 }, windy: { clear: 2, scattered: 3 }, dust: { windy: 3, clear: 1 }, snow: { cloudy: 1 } };
 
+// Time and weather of a new drive, by chance: [from, to, weight] hours, and how often each weather comes. Two drives in a row never have the same part of the day or the same weather
+const PARTS = [[5.6, 7.2, 1.2], [7.2, 11, 2.6], [11, 15.5, 2.4], [15.5, 17.6, 2], [17.6, 19, 1.3], [19, 23.5, 1.6], [23.5, 29.6, .9]], OFTEN = { clear: 4, scattered: 4, cloudy: 2.6, drizzle: 1.6, rain: 2, downpour: .7, storm: .8, mist: 4, fog: .5, windy: 1, dust: .4 };
+export function chance(last = {}, r = Math.random) {
+  const draw = L => { let t = L.reduce((s, e) => s + e[1], 0) * r(); for (const e of L) if ((t -= e[1]) < 0) return e[0]; return L.at(-1)[0]; };
+  const part = draw(PARTS.map((p, i) => [i, i === last.part ? 0 : p[2]])), [a, b] = PARTS[part], hour = (a + (b - a) * r()) % 24, early = hour > 4.5 && hour < 8.5, hot = hour > 11 && hour < 17.6;
+  return { part, hour, kind: draw(Object.entries(OFTEN).map(([k, w]) => [k, k === last.kind || (k === 'mist' && !early) || (k === 'dust' && !hot) || (k === 'fog' && hot) ? 0 : w])) };
+}
 export class Weather {
   constructor(seed = 11) { this.seed = seed; this.r = rng(seed); this.kind = 'clear'; this.auto = false; this.left = 0; this.w = {}; for (const k of KEYS) this.w[k] = WEATHER.clear[k]; this.wet = 0; this.pool = 0; this.white = 0; this.t = 0; this.dir = 4.1; this.wind = { x: 0, z: 0, v: 0, dir: 4.1 }; this.flash = 0; this.next = 9; this.thunder = []; this.calm = false; this.say = () => {}; this.local = { fog: 0, rain: 1, wind: 1 }; }
   set(kind, snap) { this.auto = kind === 'auto'; if (this.auto) { this.left = 0; if (snap) this.pick(9); } else this.kind = WEATHER[kind] ? kind : 'clear'; if (snap) this.snap(); }
+  // Starts with this weather at once, then lets it change by itself after some minutes
+  begin(kind) { this.set(kind, true); this.auto = true; this.left = 200 + this.r() * 420; }
   snap() { const T = WEATHER[this.kind]; for (const k of KEYS) this.w[k] = T[k]; this.wet = T.rain > .1 ? Math.min(1, .5 + T.rain) : 0; this.pool = smooth(.5, 1, T.rain); this.white = T.snow * .8; }
   pick(hour) { const o = { ...NEXT[this.kind] }, wetS = this.monsoon ?? .5; for (const k in o) { if (WEATHER[k].rain) o[k] *= .4 + wetS * 1.8; if (k === 'mist') o[k] *= hour > 4 && hour < 9 ? 6 : .05; if (k === 'windy' && hour > 11 && hour < 18) o[k] *= 2; } if (hour > 11 && hour < 17 && this.kind === 'windy' && wetS < .3) o.dust = .6; let t = 0; for (const k in o) t += o[k]; t *= this.r(); for (const k in o) if ((t -= o[k]) < 0) { this.kind = k; break; } this.left = 200 + this.r() * 420; return this.kind; }
   // local: what the place adds, for example fog on a wet mountain side, or no rain in a tunnel
