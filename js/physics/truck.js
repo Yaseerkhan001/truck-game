@@ -85,12 +85,12 @@ export class Truck {
     b.pedal = inp.clutch ?? 0; b.grind = Math.max(0, b.grind - dt); const hand = inp.hand ? 1 : 0; this.hand = toward(this.hand ?? 0, hand, dt * 4); const alive = e.running && this.fuel > 0;
     // Road load as the truck's computer sees it: slope, rolling resistance and air
     const A = d.A, m = this.mass; let sl = 0, rr = 0, Nt = 0, mu = 0; for (const w of d.w) { sl += w.N * (w.gx * Math.sin(A.yaw) + w.gz * Math.cos(A.yaw)); rr += w.N * w.surf.crr * w.roll; Nt += w.N; mu += w.N * w.surf.mu; } A.sl = Nt ? sl / Nt : 0; this.gradeS = ease(this.gradeS ?? A.sl, A.sl, 5, dt); this.muAvg = Nt ? mu / Nt : .8; this.rr = rr; const drag = .6 * (c.tractor.cda + (this.trailerOn ? this.T.cda : 0)) * v * v; this.dragF = drag; this.resist = m * G0 * this.gradeS * b.dir + rr + drag;
-    this.kickT = gas > .97 ? this.kickT + dt : 0; const S = { c, dyn: d, box: b, eng: e, truck: this, world: W, v, gas: alive ? gas : 0, brake, stage: this.retard, stages: this.stages, cruise: this.cruise, resist: this.resist, mass: m, dir: b.dir, park: this.park, drive: this.drive, lock: this.diff, mu: this.muAvg }, o = this.aid.step(dt, S); gas = o.gas; this.pedals.gas = gas; this.pedals.brake = o.extra > 0 ? Math.max(brake, Math.min(1, o.extra / 8)) : brake; this.pedals.clutch = b.pedal; const stage = gas > .04 ? 0 : o.stage; this.stageOn = stage;
+    this.kickT = gas > .97 ? this.kickT + dt : 0; const S = { c, dyn: d, box: b, eng: e, truck: this, world: W, v, gas: alive ? gas : 0, brake, stage: this.retard, stages: this.stages, cruise: this.cruise, resist: this.resist, mass: m, dir: b.dir, park: this.park, drive: this.drive, lock: this.locks(), mu: this.muAvg }, o = this.aid.step(dt, S); gas = o.gas; this.pedals.gas = gas; this.pedals.brake = o.extra > 0 ? Math.max(brake, Math.min(1, o.extra / 8)) : brake; this.pedals.clutch = b.pedal; const stage = gas > .04 ? 0 : o.stage; this.stageOn = stage;
     // Gearbox and clutch
     let shaft = 0; for (const w of d.dw) shaft += w.om / d.dw.length; const gs = { v: b.dir > 0 ? v : -v, gas, brake: o.brake, grade: this.gradeS * b.dir, mass: m, resist: this.resist, accel: this.accel * b.dir, retard: Math.max(stage, this.ebrake && gas <= .04 ? 2 : 0), kick: this.kickT > .35 && this.kickT < .9, shaft: shaft, hold: this.park || o.brake > .3 && gas < .3 }; if (auto && e.running && !this.park && !b.neutral) b.decide(c, e, gs, dt); const g = b.step(dt, c, e, gs);
     // Engine and retarder
     const ret = v * b.dir > .5 ? retarder(c, stage, shaft, e.temp, this.dmg.use.gearbox) : { T: 0, W: 0 }; this.retT = ret.T; const T = e.step(dt, c.engine, gas, { hold: g.hold, exhaust: g.sync || this.ebrake && gas <= .04 ? 1 : stage ? stage / (this.stages || 1) : 0, cut: Math.max(o.cut, g.cut), fuel: this.fuel > 0, open: g.cap < 1 || !g.G });
-    Object.assign(d.drv, { Te: T, Ie: c.engine.inertia, we: e.w, G: g.G, cap: g.cap, mult: g.mult, ret: Math.abs(ret.T), lock: this.diff }); d.drv.eta = c.tractor.drive * (d.lossy ?? 1);
+    Object.assign(d.drv, { Te: T, Ie: c.engine.inertia, we: e.w, G: g.G, cap: g.cap, mult: g.mult, ret: Math.abs(ret.T), lock: this.locks() }); d.drv.eta = c.tractor.drive * (d.lossy ?? 1);
     this.brk.step(dt, c, d, e, { pedal: o.brake, extra: o.extra, park: this.park, hand: this.hand, abs: this.aid.on.abs, ebs: this.aid.on.ebs, v, air: this.hook.air });
     this.steering(dt, inp, v); this.lift = d.lift = ease(this.lift, this.liftOn ? 1 : 0, 1.4, dt);
     // Move
@@ -100,6 +100,8 @@ export class Truck {
   }
   // What the arms do with a key. A key is only on or off, so the time it is held counts: a touch turns the wheel a little at once, holding it turns it
   // further and further. Let go, and it runs back; the key to the other side first takes out what was there. Returns -1 to 1
+  // With Easy handling the differential locks by itself while the truck crawls on loose ground, so one wheel in the air does not hold it
+  locks() { return this.diff || this.aid.on.calm && Math.abs(this.dyn.A.vx * this.dyn.A.s + this.dyn.A.vz * this.dyn.A.c) < 3 && this.dyn.w.some(w => w.drive && w.loose); }
   arms(dt, key, u, fast, back) {
     const a = this.ask ?? 0, h = Math.abs(a), k = smooth(4, 20, u); if (!key) return this.ask = toward(a, 0, lerp(2.2, ARMS.back, k) * back * dt);
     return this.ask = toward(a, key, (a * key < 0 ? ARMS.flip : h < ARMS.tap ? ARMS.first : h < ARMS.most ? lerp(3, ARMS.more, k) : lerp(3, ARMS.last, k)) * fast * dt);

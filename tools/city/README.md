@@ -14,8 +14,12 @@ Copernicus heights ───────────┘                         
 python3 -m venv venv && venv/bin/pip install numpy scipy shapely pyproj rasterio pyarrow osmium affine
 venv/bin/python tools/city/fetch.py belagavi --to work/belagavi
 venv/bin/python -I tools/city/build.py belagavi --from work/belagavi --dem work/belagavi/dem.tif --out data/cities/belagavi
+venv/bin/python -I tools/city/real.py cities/belagavi.json data/cities/belagavi --cache work/belagavi
+venv/bin/python -I tools/city/places.py data/cities/belagavi --poi work/belagavi/hot_points_of_interest.parquet --conf cities/belagavi.json
 venv/bin/python -I tools/city/overview.py data/cities/belagavi
 ```
+
+`real.py` (also needs pillow) adds what satellites have measured: heights of buildings (Google Open Buildings 2.5D Temporal), colours of roofs and soil and the trees (Sentinel-2), and the fort with its moat, traced from the same picture. `places.py` puts temples, mosques, churches, statues and the name boards of public places at their mapped positions. Run both once, in this order, straight after build.py: they change its files.
 
 The download is about 75 MB, the build takes about 70 seconds. Every line the build prints is also in `report.json`, with the checks. Commit `data/cities/belagavi`, not `work/`. The last line draws the small map of the page where a career begins: run it again after each build. A build writes the data files only: keep `CREDITS.md`, and change the release number in it.
 
@@ -59,6 +63,7 @@ Google Maps and its pictures may not be used: its terms do not allow copying or 
 | `land.json` | heights, ground cover, water, railway, trees |
 | `s/<i>_<j>.json` | the buildings of one square, fetched when the truck comes near |
 | `overview.json` | the small map of the page where a career begins: main roads, railway, water, yards, landmarks. `overview.py` makes it from the three files above |
+| `soil.jpg`, `trees.png` | colour of the ground, and how much of each place lies under trees, from Sentinel-2. North at the top, 116 m wider than the map on each side |
 | `report.json` | counts, where each width and height came from, checks. The game does not read it |
 
 ## Another city: Hubballi, Dharwad, Goa, Kolhapur, Pune

@@ -1,4 +1,5 @@
 // The ground of a real city: heights from the Copernicus elevation model, evened out beside the roads, and what covers each place (streets, fields, woods, water, works).
+import * as THREE from 'three';
 import { Land } from '../region/land.js';
 import { smooth, lerp, clamp, noise } from '../util.js';
 import { sum, line } from './data.js';
@@ -11,14 +12,21 @@ const spot = (g, x, z) => { const u = clamp((x - g.x0) / g.c, 1, g.n - 2.001), v
 export class CityLand extends Land {
   constructor(map, net, sites, data) {
     super(map, net, sites); const L = data.land; this.near = grid(L.grid); this.wide = grid(L.far); this.lim = map.half + 420; const C = L.cover, n = this.cn = C.n, a = this.cov = new Uint8Array(n * n); this.cc = C.cell; this.c0 = C.x0; for (let i = 0, k = 0; i < C.rle.length; i += 2) { a.fill(C.rle[i], k, k += C.rle[i + 1]); }
-    this.lakes = L.water.map(w => { const p = line(w.p), X = p.map(q => q[0]), Z = p.map(q => q[1]); return { name: w.n, y: w.y, p, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }; }); this.streams = L.streams.map(line); this.rails = L.rails.map(r => ({ p: line(r.p), y: r.y.map(v => v / 100), bridge: !!r.b })); this.trees = L.trees; this.coast = -1e9; this.river = 1e9; this.k = 0; this.face = 0;
+    this.lakes = L.water.map(w => { const p = line(w.p), X = p.map(q => q[0]), Z = p.map(q => q[1]); return { name: w.n, y: w.y, p, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }; }); this.streams = L.streams.map(line); this.rails = L.rails.map(r => ({ p: line(r.p), y: r.y.map(v => v / 100), bridge: !!r.b })); this.trees = L.trees; this.half0 = map.half + 116; this.canopy = data.canopy; this.soil = data.soil; this.coast = -1e9; this.river = 1e9; this.k = 0; this.face = 0;
   }
   // What covers a place: a number of COVER, and whether a building stands there
   cover(x, z) { const i = Math.floor((x - this.c0) / this.cc), j = Math.floor((z - this.c0) / this.cc); return i < 0 || j < 0 || i >= this.cn || j >= this.cn ? -1 : this.cov[j * this.cn + i]; }
   kind(x, z) { const c = this.cover(x, z); return c < 0 ? 0 : c & 63; }
   built(x, z) { const c = this.cover(x, z); return c >= 0 && (c & BUILT) > 0; }
   base(x, z) { this.coast = -1e9; this.river = 1e9; this.k = 0; this.face = 0; const E = this.near, e = -E.x0 - 40, d = Math.max(Math.abs(x), Math.abs(z)); if (d < e - 300) return spot(E, x, z); const w = spot(this.wide, x, z); return d > e ? w : lerp(spot(E, x, z), w, smooth(e - 300, e, d)); }
-  forest(x, z) { const c = this.cover(x, z), w = c < 0 ? .1 : WOOD[c & 63]; return clamp(w + smooth(.1, .4, noise(x / 130, z / 130 + 7)) * (c < 0 || (c & 63) !== COVER.town ? .22 : .1), 0, 1); }
+  // How much of a place lies under trees, measured on satellite pictures: 0 to 1, or -1 where nothing was measured
+  green(x, z) { const C = this.canopy; if (!C) return -1; const u = (x / this.half0 + 1) / 2 * C.n - .5, v = (z / this.half0 + 1) / 2 * C.n - .5, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= C.n - 1 || j >= C.n - 1) return -1; const k = j * C.n + i, a = C.a; return lerp(lerp(a[k], a[k + 1], u - i), lerp(a[k + C.n], a[k + C.n + 1], u - i), v - j) / 255; }
+  // The ground takes its colour from the satellite picture: red laterite, pale dust, green fields, each where it really is
+  material() {
+    const m = super.material(), S = this.soil; if (!S) return m; const t = new THREE.DataTexture(new Uint8Array(S.data.buffer.slice(0)), S.n, S.n); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; const base = m.onBeforeCompile, key = m.customProgramCacheKey, tex = { value: t }, H = this.half0.toFixed(1);
+    m.onBeforeCompile = (s, r) => { base.call(m, s, r); s.uniforms.tSoil = tex; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D tSoil;varying vec4 vSoil;').replace('vF=aField;', `vF=aField;{vec2 q=vWP.xz/${H};vSoil=vec4(texture2D(tSoil,q*.5+.5).rgb,1.-smoothstep(.94,1.,max(abs(q.x),abs(q.y))));}`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSoil;').replace('#include <roughnessmap_fragment>', `{ const vec3 W=vec3(.3,.59,.11); float l=dot(diffuseColor.rgb,W),q=max(dot(vSoil.rgb,W),.01); vec3 c=vSoil.rgb/q; c=max(mix(vec3(1.),c,1.25),vec3(.05)); diffuseColor.rgb=mix(diffuseColor.rgb,c*mix(l,q*.62*(.55+l*3.2),.55),vSoil.a*(vF<-.1?.38:.68)); }\n#include <roughnessmap_fragment>`); }; m.customProgramCacheKey = () => key.call(m) + '|soil'; return m;
+  }
+  forest(x, z) { const g = this.green(x, z); if (g >= 0) return clamp(g * 1.15 - .06, 0, 1); const c = this.cover(x, z), w = c < 0 ? .1 : WOOD[c & 63]; return clamp(w + smooth(.1, .4, noise(x / 130, z / 130 + 7)) * (c < 0 || (c & 63) !== COVER.town ? .22 : .1), 0, 1); }
   lake(x, z, m = 0) { for (const l of this.lakes) if (x > l.x0 - m && x < l.x1 + m && z > l.z0 - m && z < l.z1 + m && this.net.inside(l.p, x, z)) return l; return null; }
   shape(x, z) {
     let h = this.base(x, z); this.lastH = h; const I = this.net.influence(x, z, 40, this.o), c = this.cover(x, z), k = c < 0 ? 0 : c & 63; let keep = k === COVER.open || k === COVER.farm ? 1 : 0, wood = this.forest(x, z), town = k === COVER.town || k === COVER.works || k === COVER.rail;

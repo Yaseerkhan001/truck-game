@@ -93,8 +93,11 @@ export class RegionWorld {
       else if (n.edge < .9) { const t = this.terrain.height(x, z), f = clamp(n.edge / .9, 0, 1); y = lerp(y, Math.max(t, y - .4), f); w.gx = g * n.tx; w.gz = g * n.tz; w.loose = n.edge > .2 ? 1 : 0; set('gravel', 'mud', wet * .5); for (const s of this.sites) if (s.dist(x, z) < .1) { w.loose = 0; set('concrete', 'wet', wet); y = lerp(n.y + this.net.cross(r, n.s, l, n.b), s.y, f); } }
       else y = null; if (y != null) { w.gy = y + bumps(x * 2.2, z * 2.2) * w.surf.rough + bumps(x * .4 + 90, z * .4) * w.surf.rough * 1.4; return; } }
     for (const s of this.sites) { const d = s.dist(x, z); if (d < 1.2) { const t = this.terrain.height(x, z); w.gy = lerp(s.y, t, d / 1.2) + bumps(x * 1.7, z * 1.7) * .003; set(s.fuel || s.lane ? 'asphalt' : 'concrete', 'wet', wet); w.loose = d > .3 ? 1 : 0; return; } }
-    const y = this.ground(x, z), e = .7; w.gx = (this.ground(x + e, z) - y) / e; w.gz = (this.ground(x, z + e) - y) / e; w.loose = 1; const sand = y < 5 && this.beach(x, z); set(sand ? 'gravel' : 'dirt', 'mud', clamp(wet * 1.3, 0, 1)); w.gy = y + bumps(x * 2.2, z * 2.2) * w.surf.rough + bumps(x * .5, z * .5) * w.surf.rough * 1.5;
+    const y = this.ground(x, z), e = .7; w.gx = (this.ground(x + e, z) - y) / e; w.gz = (this.ground(x, z + e) - y) / e; w.loose = 1; const sand = y < 5 && this.beach(x, z); set(sand ? 'gravel' : 'dirt', 'mud', clamp(wet * 1.3, 0, this.soft)); this.ease(w); w.gy = y + bumps(x * 2.2, z * 2.2) * w.surf.rough + bumps(x * .5, z * .5) * w.surf.rough * 1.5;
   }
+  // With Easy handling a bank beside the road pulls no more than a truck can climb on loose ground. Rock walls and steep hills still stop it
+  get soft() { return this.who?.aid?.on.calm ? .3 : 1; } // how deep rain makes the soil beside the road
+  ease(w) { if (!this.who?.aid?.on.calm) return; const g = Math.hypot(w.gx, w.gz); if (g > .12 && g < 1) { const k = lerp(.12, g, smooth(.65, 1, g)) / g; w.gx *= k; w.gz *= k; } }
   // Is this place in a water crossing?
   ford(x, z) { const n = this.net.near(x, z, 6, null, this.fo ??= {}); return !!n && !!n.road.fordS && n.edge < 2 && n.road.fordS.some(d => Math.abs(d.s - n.s) < FORD); }
   beach(x, z) { this.terrain.base(x, z); return this.terrain.coast > -200; }

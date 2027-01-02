@@ -1,4 +1,5 @@
 // Trees, bushes and grass of a map: where they grow, full models near the eye, flat pictures further away.
+import { news } from './stored.js';
 import * as THREE from 'three';
 import { rng, fbm, noise, clamp, smooth, rand64 } from './util.js';
 import { paintCards, CARD } from './veg/cards.js';
@@ -77,7 +78,7 @@ export class Vegetation {
     t0.q = q; t0.n = n; m.count = n; m.visible = n > 0; if (n) { for (const [b, s] of [[m.instanceMatrix, 16], [m.geometry.attributes.aT, 4]]) { b.clearUpdateRanges(); b.addUpdateRange(0, n * s); b.needsUpdate = true; } (m.boundingSphere ??= new THREE.Sphere()).center.set((i + .5) * TS, (t0.lo + t0.hi) / 2 + .5, (j + .5) * TS); m.boundingSphere.radius = Math.hypot(TS * .7072 + 1.4, (t0.hi - t0.lo) / 2 + 1.8); } return true;
   }
   update(p, quality) {
-    this.last = p; const [R, R0] = NEAR[quality]; F.uEye.value.copy(p); F.uR.value.set(R, quality ? 18 : 12, R0, 7); this.R = R; const k = Math.round(p.x / 5) * 1e5 + Math.round(p.z / 5) + quality * .1; if (k !== this.at0 || this.dirty) { this.at0 = k; this.dirty = false; this.fill(p, R, R0); }
+    this.last = p; const [R, R0] = NEAR[quality]; F.uEye.value.copy(p); F.uR.value.set(R, quality ? 18 : 12, R0, 7); this.R = R; const k = Math.round(p.x / 5) * 1e5 + Math.round(p.z / 5) + quality * .1; if (k !== this.at0 || this.dirty) { this.at0 = k; this.dirty = false; this.fill(p, R, R0); news.near = Math.min(news.near, 30); }
     const G = quality > 0 ? this.grassR : 0, TS = this.TS, ci = Math.floor(p.x / TS), cj = Math.floor(p.z / TS), H = this.sowing ??= [], at = ci * 1e5 + cj + G * .1;
     // Squares that come into reach are put on a list, nearest first, and filled little by little
     if (at !== this.tileAt) { this.tileAt = at; for (const [k, t] of this.tiles) if (Math.abs(t.i - ci) > G || Math.abs(t.j - cj) > G || !G) { t.m.visible = false; this.pool.push(t.m); this.tiles.delete(k); const q = H.indexOf(t); if (q >= 0) H.splice(q, 1); } if (!G) return; for (let i = ci - G; i <= ci + G; i++) for (let j = cj - G; j <= cj + G; j++) { const k = i * 1e5 + j; if (this.tiles.has(k)) continue; const t = this.tile(i, j); this.tiles.set(k, t); H.push(t); } H.sort((a, b) => Math.hypot(b.i - ci, b.j - cj) - Math.hypot(a.i - ci, a.j - cj)); }
