@@ -22,7 +22,7 @@ export class CameraCollision {
     const dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, len = Math.hypot(dx, dy, dz); if (len < 1e-3) return 1; let t = 1; this.what = '';
     const box = (x, z, c, s, hw, hd, y0, y1, name) => { const ex = A.x - x, ez = A.z - z; if (slab(ex * c - ez * s, A.y, ex * s + ez * c, dx * c - dz * s, dy, dx * s + dz * c, -hw - r, hw + r, y0 - r, y1 + r, -hd - r, hd + r, O) && O.a < t && O.a > 0) { t = O.a; this.what = name; } };
     for (const o of this.gather(A.x, A.z, B.x, B.z)) {
-      if (o.box) { const b = o.box; box(b.x, b.z, b.c, b.s, b.hw, b.hd, b.y0 ?? -99, b.y1 ?? 99, b.name ?? 'building'); }
+      if (o.box) { const b = o.box; if (b.name === 'street lamp') continue; /* too small to hide the truck; settle() keeps the camera out of it */ box(b.x, b.z, b.c, b.s, b.hw, b.hd, b.y0 ?? -99, b.y1 ?? 99, b.name ?? 'building'); }
       else if (o.crown) { const ex = A.x - o.x, ey = A.y - o.y, ez = A.z - o.z, R = o.crown + r, a = len * len, b = ex * dx + ey * dy + ez * dz, q = ex * ex + ey * ey + ez * ez - R * R; if (q > 0) { const D = b * b - a * q; if (D > 0) { const u = (-b - Math.sqrt(D)) / a; if (u > 0 && u < t) { t = u; this.what = 'tree'; } } } }
     }
     if (traffic) for (const q of this.w.traffic?.list ?? []) { if (q.x == null || Math.hypot(q.x - B.x, q.z - B.z) > len + 8) continue; box(q.x, q.z, Math.cos(q.yaw), Math.sin(q.yaw), q.d.wid / 2, q.d.len / 2, q.y, q.y + q.d.hgt, 'traffic'); }

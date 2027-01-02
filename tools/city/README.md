@@ -14,9 +14,10 @@ Copernicus heights ───────────┘                         
 python3 -m venv venv && venv/bin/pip install numpy scipy shapely pyproj rasterio pyarrow osmium affine
 venv/bin/python tools/city/fetch.py belagavi --to work/belagavi
 venv/bin/python -I tools/city/build.py belagavi --from work/belagavi --dem work/belagavi/dem.tif --out data/cities/belagavi
+venv/bin/python -I tools/city/overview.py data/cities/belagavi
 ```
 
-The download is about 75 MB, the build takes about 70 seconds. Every line the build prints is also in `report.json`, with the checks. Commit `data/cities/belagavi`, not `work/`. A build writes the data files only: keep `CREDITS.md`, and change the release number in it.
+The download is about 75 MB, the build takes about 70 seconds. Every line the build prints is also in `report.json`, with the checks. Commit `data/cities/belagavi`, not `work/`. The last line draws the small map of the page where a career begins: run it again after each build. A build writes the data files only: keep `CREDITS.md`, and change the release number in it.
 
 | Option of build.py | |
 | --- | --- |
@@ -57,6 +58,7 @@ Google Maps and its pictures may not be used: its terms do not allow copying or 
 | `roads.json` | classes, names, junctions, roads. Kept in memory as a whole, so routes never stop at a square |
 | `land.json` | heights, ground cover, water, railway, trees |
 | `s/<i>_<j>.json` | the buildings of one square, fetched when the truck comes near |
+| `overview.json` | the small map of the page where a career begins: main roads, railway, water, yards, landmarks. `overview.py` makes it from the three files above |
 | `report.json` | counts, where each width and height came from, checks. The game does not read it |
 
 ## Another city: Hubballi, Dharwad, Goa, Kolhapur, Pune
@@ -71,7 +73,7 @@ Google Maps and its pictures may not be used: its terms do not allow copying or 
 | Kolhapur | 16.70, 74.24 | N16 E074 |
 | Pune | 18.52, 73.86 | N18 E073 |
 
-2. Run fetch.py and build.py. Read the lines `connected`, `room under bridges` and `checks`.
+2. Run fetch.py, build.py and overview.py. Read the lines `connected`, `room under bridges` and `checks`.
 3. Copy `js/maps/belagavi.js`, change the id, names, folder and yards, and add it to `js/maps/index.js`. Give each yard its goods in `js/jobs.js` (`CARGO`, `SHIPS`).
 4. Write a `CREDITS.md` beside the data.
 

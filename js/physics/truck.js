@@ -13,6 +13,8 @@ import { Brakes, retarder } from './brakes.js';
 import { Assists, tipping } from './assists.js';
 import { Damage } from './damage.js';
 
+// Arms on a key at speed, in shares of the full request: size of the first touch, and shares per second for the first touch, up to `most`, for the rest, back to the middle and across it
+export const ARMS = { tap: .26, first: 5.5, most: .85, more: 1.7, last: 1, back: 5.5, flip: 9, lead: .3, sum: .6, rate: .4 };
 export const HZ = 120, SUB = 2, DIESEL = .835; // steps per second, solver steps inside each, kg per litre
 const POSE = ['x', 'y', 'z', 'pitch', 'roll', 'ty', 'tpitch', 'troll', 'sp', 'sr', 'sh', 'cabP', 'cabR', 'cabH', 'steer', 'kx', 'kz'], TURN = ['yaw', 'tyaw'];
 
@@ -43,7 +45,7 @@ export class Truck {
 
   reset(x, z, yaw) {
     Object.assign(this, { park: true, cruise: 0, retard: 0, skid: 0, hit: 0, offroad: 0, stopT: 0, rolled: false, accel: 0, lat: 0, sway: { p: 0, vp: 0, r: 0, vr: 0, h: 0, vh: 0 }, plane: null, spin: 0, pedals: { gas: 0, brake: 0, clutch: 0 }, resist: 0, drive: 0, aZ: 0, vy0: 0, vp0: 0, kickT: 0, gradeS: null });
-    const s = this.st = { x, z, yaw }; this.b = { x, z, yaw, tyaw: yaw }; this.steerT = 0; this.dyn.steer = this.dyn.crab = 0; this.box.reset(); this.box.i = this.c.gearbox.crawlers.length; this.eng.reset(); this.brk.reset(); this.aid.reset(); this.load_(true); this.dyn.place(s.x, s.z, s.yaw, this.w); this.pose(1); this.a = this.copy(this.b); this.present(1);
+    const s = this.st = { x, z, yaw }; this.b = { x, z, yaw, tyaw: yaw }; this.steerT = this.ask = this.sum = 0; this.dyn.steer = 0; this.box.reset(); this.box.i = this.c.gearbox.crawlers.length; this.eng.reset(); this.brk.reset(); this.aid.reset(); this.load_(true); this.dyn.place(s.x, s.z, s.yaw, this.w); this.pose(1); this.a = this.copy(this.b); this.present(1);
   }
   // Rebuild masses when the load, trailer or truck changes, and every few seconds as fuel burns off
   load_(force) { const k = `${this.trailerOn}|${this.T.id}|${this.cargo}|${this.cargoH}|${this.spec.id}|${this.spec.wb}|${this.aid.on.calm}`, kg = this.fuel * this.c.tank * DIESEL; if (k === this.key && !force && Math.abs(kg - this.fuelKg) < 8) return; const changed = k !== this.key; this.key = k; this.fuelKg = kg; this.freight.set(this.T, this.item, this.trailerOn ? this.cargo : 0, HOLD[this.T.secure] ?? .6); this.dyn.low = this.aid.on.calm ? .6 : 1; this.dyn.setup(this.c, this.trailerOn ? this.T : null, kg, this.trailerOn ? this.cargo : 0, this.cargoH); if (changed && !force) { this.dyn.pin(); this.dyn.settle(this.w); } }
@@ -96,18 +98,24 @@ export class Truck {
     this.accel = ease(this.accel, A.af, 9, dt); this.lat = ease(this.lat, A.al, 9, dt); this.spin += shaft * dt;
     this.cabin(dt); this.books(dt, ret, o); this.collide(dt); this.watch(dt, e0); this.dmg.step(dt, this); this.dmg.apply(this); this.a = this.b; this.pose(dt);
   }
-  // Steering wheel: limited hand speed. A key can only be fully on, so at speed it asks for a side force the truck can hold, up to 1.6 times
-  // that without steering help. Sticks and the mouse get more room, a real wheel is never limited. A tap turns gently, a held key faster. Let go, and the tyres pull it straight over about
-  // three metres of rolling, so it stays put at a standstill. Easy handling turns the wheel faster and compares the turn made with the turn asked for, so the truck
-  // answers the same with any load and at any speed
+  // What the arms do with a key. A key is only on or off, so the time it is held counts: a touch turns the wheel a little at once, holding it turns it
+  // further and further. Let go, and it runs back; the key to the other side first takes out what was there. Returns -1 to 1
+  arms(dt, key, u, fast, back) {
+    const a = this.ask ?? 0, h = Math.abs(a), k = smooth(4, 20, u); if (!key) return this.ask = toward(a, 0, lerp(2.2, ARMS.back, k) * back * dt);
+    return this.ask = toward(a, key, (a * key < 0 ? ARMS.flip : h < ARMS.tap ? ARMS.first : h < ARMS.most ? lerp(3, ARMS.more, k) : lerp(3, ARMS.last, k)) * fast * dt);
+  }
+  // From the request to the front wheels. Only they steer: the cab turns first, the trailer is pulled round by the kingpin and follows in its own time.
+  // A full request asks for a side force that the load and the road can hold, less the faster the truck is. Sticks and the mouse get more room, a real wheel is never limited.
+  // Easy handling also compares the turn made with the turn asked for, as a good driver does: a little more wheel to start the turn, a little less to end it, the same with any load
   steering(dt, inp, v) {
-    const K = this.c.steer, wb = this.c.wb, u = Math.abs(v), assist = (this.engine ? 1 : .35) * (1 - .4 * this.dmg.use.steering), calm = this.aid.on.calm ? 1 : 0, most = calm ? lerp(K.lateral, K.quick ?? 4.8, smooth(8, 16, u)) : K.lateral, side = this.aid.on.esc ? Math.min(most, tipping(this.dyn) * G0 * .76, Math.max(1.2, this.muAvg * G0 * (calm ? .58 : .5))) : K.lateral, help = inp.steerHelp ?? 1, top = calm ? tipping(this.dyn) * G0 * (inp.analog ? .84 : .76) : 99, force = Math.min(side * (inp.analog ? lerp(4, 1.5, help) : lerp(1.6, 1, help)), top); let t, r;
-    if (inp.angle != null) { t = clamp(inp.angle, -1, 1) * K.lock; r = K.rate * 1.25; } else { const lim = Math.min(K.lock, Math.atan(wb * force / Math.max(u * u, .1)) + .0055 * force); t = inp.steer * lim; if (calm && u > 5) { const want = inp.steer * force, miss = clamp(want - u * this.dyn.A.r, -3, 3), same = Math.abs(inp.steer) > .02 && inp.steer * (this.sumS ?? 0) >= 0; if (!same) this.sum = 0; this.sumS = Math.abs(inp.steer) > .02 ? inp.steer : 0; this.sum = clamp((this.sum ?? 0) + miss * dt * .04, -.045, .03); this.trim = clamp(toward(this.trim ?? 0, clamp(miss * .012, -.03, .03) + this.sum, dt * .2), -.05, .05); t = Math.abs(inp.steer) < .02 ? clamp(-u * this.dyn.A.r * .006, -.02, .02) : Math.sign(t) * clamp(Math.abs(t) + this.trim * Math.sign(t), 0, K.lock); } else this.trim = 0; const back = Math.abs(inp.steer) < .02, way = back ? 0 : Math.sign(inp.steer); this.held = way && way === this.way ? this.held + dt : 0; this.way = way; r = inp.analog ? K.rate * 1.2 : back ? Math.min(.42, Math.min(.05, u * .03) + Math.abs(this.steerT) * u / 3) * (inp.steerBack ?? 1) : lerp(.68, calm ? .5 : .17, smooth(1, 24, u)) * (calm ? 1 : .4 + .6 * Math.min(1, this.held / .4)) * (Math.sign(t) !== Math.sign(this.steerT) ? 1.7 : 1); r *= inp.steerSpeed ?? 1; }
-    this.steerT = toward(this.steerT, t, r * assist * dt); this.dyn.steer = this.steerT;
-    // Easy handling at speed: the whole truck also moves over sideways, trailer and all, the moment a key goes down, and stops moving over the moment it is let go. Every axle points a few
-    // degrees to that side and the direction of travel turns with them, as far as the grip of the road allows. Without it a loaded truck needs a second before it has moved one metre
-    const D = this.dyn, ask = inp.angle != null ? clamp(t / Math.max(.02, Math.atan(wb * force / Math.max(u * u, .1)) + .0055 * force), -1, 1) : inp.steer, grip = Math.min(1, this.muAvg / .75), want = calm && v > 0 ? ask * Math.min(.1, 2.3 / Math.max(u, 1)) * smooth(4, 10, u) * grip * assist : 0, was = D.crab;
-    D.crab = toward(was, want, Math.min(.6, 6.5 * grip / Math.max(u, 1)) * dt); const q = D.crab - was; if (q && v > 2) for (const b of D.on ? [D.A, D.B] : [D.A]) { const x = b.vx, c = Math.cos(q), s = Math.sin(q); b.vx = x * c + b.vz * s; b.vz = b.vz * c - x * s; }
+    const K = this.c.steer, D = this.dyn, u = Math.abs(v), calm = this.aid.on.calm, help = inp.steerHelp ?? 1, fast = inp.steerSpeed ?? 1, back = inp.steerBack ?? 1, servo = (this.engine ? 1 : .35) * (1 - .4 * this.dmg.use.steering), tip = tipping(D) * G0;
+    const side = this.aid.on.esc ? Math.min(calm ? K.quick ?? 4 : K.lateral, tip * .76, Math.max(1.2, this.muAvg * G0 * (calm ? .58 : .5))) : K.lateral, force = Math.min(side * (inp.analog ? lerp(4, 1.5, help) : lerp(1.6, 1, help)), calm ? tip * (inp.analog ? .84 : .76) : 99), full = Math.min(K.lock, Math.atan(this.c.wb * force / Math.max(u * u, .1)) + .0055 * force); let t, r;
+    if (inp.angle != null) { t = clamp(inp.angle, -1, 1) * K.lock; r = K.rate * 1.25; this.ask = 0; this.sum = 0; } else {
+      const ask = inp.analog ? this.ask = inp.steer : this.arms(dt, inp.steer, u, fast, back), idle = Math.abs(inp.steer) < .02; t = ask * full;
+      if (calm && u > 4) { const miss = ask * force / u - D.A.r; this.sum = Math.abs(ask) < .05 || ask * (this.sum ?? 0) < 0 && Math.abs(this.sum) > .01 ? 0 : clamp((this.sum ?? 0) + miss * dt * ARMS.sum, -.045, .03); t = clamp(t + (clamp(miss * ARMS.lead, -.035, .035) + this.sum) * smooth(4, 9, u), -K.lock, K.lock); } else this.sum = 0;
+      r = inp.analog ? K.rate * 1.2 : idle ? Math.min(.5, Math.min(.05, u * .03) + Math.abs(this.steerT) * u / 3 + (calm && u > 4 ? .25 : 0)) * back : lerp(.68, ARMS.rate, smooth(1, 24, u)) * (Math.sign(t) !== Math.sign(this.steerT) ? 1.5 : 1) * fast;
+    }
+    this.steerT = toward(this.steerT, t, r * servo * dt); D.steer = this.steerT;
   }
   // The cab floats on its own springs above the chassis
   cabin(dt) {
